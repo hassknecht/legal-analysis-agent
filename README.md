@@ -1,7 +1,6 @@
 # Legal Analysis Agent — Generic Package
 
-公司无关的 Legal Analysis Agent 部署包，已剥离原 Karpo / MachinePulse
-背景。包含一份 Agent system prompt 与三个配套 skill。
+
 
 ## 目录结构
 
@@ -54,20 +53,14 @@ legal_package/
 
 ## 脱敏说明
 
-下列内容已从原版中移除或替换为占位符：
+替换为占位符：
 - 原顶层控股名称、子公司命名、办公地、融资详情
 - 产品名称、品牌主张、目标用户画像、城市清单
 - 内部技术架构细节、模型选型、上游供应商清单
-- 内部飞书文档链接、知识库（Luna）引用
+- 内部文档链接、知识库引用
 - 营销活动名称、KOL 投放策略、品牌禁忌词
 
 System prompt 中的 `Author = "Legal Analysis Agent"` 修订标记保留（这是
 docx 工具签名，不含公司信息）。`feishu-reader` skill 中保留 `.alice/`
 路径（运行时所需）。
 
-## 版本
-
-- Agent prompt: v3.2
-- ai-legal-contract-review: v4
-- safe-docx-edit: v1
-- feishu-reader: v4
