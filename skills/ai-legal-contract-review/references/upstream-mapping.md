@@ -2,6 +2,15 @@
 
 Use this framework when analyzing AI product contracts to map upstream supplier constraints to downstream obligations.
 
+Start with one act and one direction per row. A permission to appoint
+a supplier, the supplier's undertaking to the provider, the provider's
+promise to its customer, and proof of actual operation are distinct.
+Record the source, effective version, scope, conditions and any remedy for
+each. Do not infer recourse from liability to the customer. A contract
+might require direct flow-down, a narrower promise, a technical control
+or no additional step. Read the examples below as conditional drafting
+options only. Apply the [decision check](review-gate.md) first.
+
 ## Table of Contents
 - [Mapping Table Template](#mapping-table-template)
 - [Common Upstream Constraints](#common-upstream-constraints)

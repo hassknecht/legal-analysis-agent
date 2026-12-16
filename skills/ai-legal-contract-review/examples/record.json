@@ -1,0 +1,26 @@
+{
+  "project": "Example-A",
+  "version": "2",
+  "scope": "Archive service, region 1, 2030",
+  "decision": "appointment",
+  "parties": {"customer": "A", "provider": "B", "supplier": "C"},
+  "required_sources": {"order": "1", "addendum": "2"},
+  "sources": {
+    "order": {"version": "1", "status": "current", "basis": "Fictional signed order, section 4"},
+    "addendum": {"version": "2", "status": "draft", "basis": "Fictional unsigned supplier draft"}
+  },
+  "facts": [
+    {
+      "project": "Example-A", "version": "2", "scope": "Archive service, region 1, 2030",
+      "issue": "authorization", "actor": "A", "recipient": "B", "finding": "met",
+      "source": "order", "source_version": "1", "locator": "4(a)",
+      "reason": "A grants B general authority for this service, subject to section 4(b).", "verified": true
+    },
+    {
+      "project": "Example-A", "version": "2", "scope": "Archive service, region 1, 2030",
+      "issue": "flow_down", "actor": "B", "recipient": "A", "finding": "met",
+      "source": "order", "source_version": "1", "locator": "4(b)",
+      "reason": "The obligation is identified. B must obtain a signed archive restriction from C.", "verified": true
+    }
+  ]
+}

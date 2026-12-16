@@ -1,7 +1,7 @@
 ---
 name: ai-legal-contract-review
 description: |
-  AI产品交易与跨境诉讼法律合同审查工具（v4，含 Form-vs-Substance 预筛与数值方向灵敏度检验），融合CUAD数据集（41+法律风险类别）、市场基准与多法系争议分析。**v4 核心新增**：(0) Step 0 — Deal-Contract Alignment Audit（合同骨架抽取 + 交易必要骨架推导 + 错配矩阵 + 模板沉淀条款删除候选确认门）作为强制前置步骤，防止"对不该存在的条款做精修"型错误；(0b) Numerical Direction Test 强制对每个数值参数做 f(X→min) vs f(X→max) 极值检验后再修改，防止方向性错误。使用场景包括：(1) 审查任何商业合同（NDA、SaaS/MSA、M&A、支付协议、猎头/服务协议）的风险条款与市场偏离；(2) 审查 AI 产品的上游模型/API 采购协议、下游企业 MSA/SOW、消费者 ToS 与隐私政策；(3) 执行上游-下游合同穿透映射；(4) 评估集体诉讼风险与多法系差异；(5) 生成可直接替换的合同条款修订建议，并通过内置脚本输出带tracked changes的Word文档；(6) 制定谈判策略与风险缓释方案。当用户需要法律合同分析、风险评估、条款审查、redline建议时使用此skill。
+  AI产品交易与跨境争议合同审查（v4.1）。针对具体决定独立核对证据、逐项区分上下游义务、检查必要事项有无遗漏。适用于商业合同、模型及接口采购、企业服务、转售、DPA、用户条款和隐私政策。支持单项解释、限定修改、完整审查、数值方向检验、谈判及 Word 修订。
 ---
 
 # AI Legal Contract Review
@@ -10,51 +10,93 @@ Dual-perspective (compliance + litigation) contract analysis combining CUAD risk
 
 ## Company & Product Context
 
-The skill is company-agnostic. Before substantive analysis, the user must
-provide an engagement baseline covering: subject entity / jurisdictions,
-product description and core features, control point (which entity controls
-R&D/operations/data), cross-border boundary, and corporate / financing
-structure. A blank template is provided in
-[references/company-product-baseline.md](references/company-product-baseline.md) —
-fill it in for the engagement before running the workflow. If the contract
-touches sensitive matters (precise geolocation, automated decisions,
-agent-executed actions, minors), this baseline is **mandatory** — without it,
-upstream-downstream mapping and risk calibration cannot be relied on.
+Use [the engagement baseline](references/company-product-baseline.md) and
+available project records. Reuse confirmed facts within the relevant time
+and scope. Ask only about unresolved information that could change the result.
+Check facts once per configuration and preserve any contract-specific differences.
+Ask operations staff only about concrete settings, events and available proof.
+The reviewer resolves contract coverage and conflicting versions. For a
+fillable technical checklist, prefill known values and give a separate
+Yes / No / Cannot verify selection for each observable condition and
+service. Request a specific log or screenshot once. Avoid open-ended
+questions about known suppliers or terms that counsel can check.
 
 ## Workflow
 
-0. **Deal-Contract Alignment Audit (MANDATORY pre-screen)**: Skeleton extract + deal-derived skeleton + mismatch matrix + delete-candidate confirmation. See **Step 0** below. Cross-reference [references/template-carryover-traps.md](references/template-carryover-traps.md). Without this step, do NOT proceed to Steps 1–8.
-1. **Context load**: Read the filled-in [references/company-product-baseline.md](references/company-product-baseline.md) for this engagement
-2. **Pre-review**: Verify document completeness, identify document type and user position
-3. **Risk scan**: Screen all categories from [references/cuad-categories.md](references/cuad-categories.md)
-4. **Benchmark**: Compare terms against [references/market-benchmarks.md](references/market-benchmarks.md)
-5. **Upstream mapping** (AI products only): Map upstream constraints per [references/upstream-mapping.md](references/upstream-mapping.md)
-6. **Jurisdiction assessment**: Evaluate enforceability per [references/jurisdiction-disputes.md](references/jurisdiction-disputes.md)
-7. **Output**: Deliver structured report with redlines (every numerical modification must pass the Numerical Direction Test in Step 0b)
-8. **Redline docx** (if .docx provided): Generate tracked-changes Word via `scripts/apply_redlines.py`
+Choose the precise action before reading the proposed findings. Signing a
+framework, placing an order, activating a service and granting a further
+mandate are separate decisions. Identify the parties, product, territory,
+period, applicable instruments and limits on edits. List the prerequisites
+and required versions independently of the model's proposal.
+
+For extraction, return only the requested fields. For a narrow request, check only the relevant text, dependencies, exceptions,
+precedence and material facts. Skip unrelated issue lists and comparisons.
+Stop a branch when the answer cannot change. Preserve independent requirements.
+A wording-only task needs no decision review. For paired contact or
+negation excerpts, use the optional text comparison in the guide. Keep the agreed substance and format.
+
+For a full review, use all applicable steps. Numbers refer to sections below.
+
+1. Check source completeness (Step 1) and deal alignment (Step 0). Separate
+   effective terms from drafts. Verify exact figures, addresses, negations,
+   dates and units against the originals. Record source, pinpoint and version.
+   Identify conflicts and resolve priority before relying on a term.
+2. Map each material relationship (Step 4) before allocating risk (Step 2).
+   Identify applicable law (Step 5). If a claim is in issue, distinguish
+   claimant, defendant, remedy and governing law for each basis. Check
+   prerequisites, discharge, defenses and enforceability separately from
+   regulatory duties and permissions. Analyze recourse independently.
+3. Use Step 3 when a comparison is requested or changes a negotiation.
+   Test proposed findings for missing prerequisites before Step 6.
+4. Deliver the requested answer or authorized edits. Verify the result.
+
+### Independent check
+
+For decisions covered by [review-gate.md](references/review-gate.md), run
+the following from this skill's directory, substituting actual file paths.
+
+```sh
+python3 scripts/review_gate.py --record trusted.json --plan
+python3 scripts/review_gate.py --record trusted.json --proposal proposal.json
+```
+
+For an initial screen, use the plan alone to identify missing sources and
+unresolved issues. When withholding a conclusion because of a material gap,
+give the exact gap and its consequence. Skip a redundant proposal. A plan
+alone never permits a positive finding of clearance. For a positive result,
+run the proposal check. Group independent checks in one tool call when possible.
+A framework scope check only identifies what signing would bind. It cannot
+support advice to sign on its own. Check any binding order separately.
+
+The host or an independent reviewer provides the trusted record. The model
+may propose findings and flag gaps but may never approve its own evidence,
+edit the trusted record or narrow the required list to fit its findings.
+A conclusion of inapplicability needs support. Missing controlling documents,
+unresolved conflicts and missing evidence cannot justify clearance. Do not
+fill gaps with general templates or market terms. If the check cannot run,
+report that limitation where material and continue unaffected analysis or
+drafting. A pass verifies only the declared conditions. It grants no authority
+to execute and cannot establish factual or legal correctness.
 
 ---
 
-## Step 0: Deal-Contract Alignment Audit (MANDATORY — runs before all other steps)
+## Step 0: Deal-Contract Alignment Audit
 
-> **Why this step exists.** Templates carry over clauses that do not belong in
-> every transaction. Refining a clause that should not exist is worse than
-> missing a Tier 4 risk: it legitimizes the clause, leaves residual ambiguity
-> for the drafting party to exploit later, and consumes negotiation capital on
-> the wrong target. This step prevents form myopia.
+Review the applicable provisions for a focused request or the entire
+contract for a full review. Compare the deal with the template before
+suggesting any edit.
 
 ### Step 0a — Form-vs-Substance Test (clause necessity)
 
-**A. Skeleton extraction.** List every numbered article/section heading in
-the contract:
+**A. Skeleton extraction.** List numbered headings within the agreed review scope.
 
 ```
 | § | Heading | Detected services / obligations | Word count |
 ```
 
-**B. Deal-derived skeleton.** From the user's deal description, INDEPENDENTLY
-derive the sections this contract MUST contain. Do NOT consult the contract
-during this derivation:
+**B. Deal-derived skeleton.** Independently derive the required provisions
+from confirmed deal facts, applicable law and controlling instruments.
+The draft alone cannot establish commercial intent. Mark gaps explicitly.
 
 ```
 | Required? | Section | Justification from deal facts |
@@ -69,55 +111,44 @@ during this derivation:
 Classifications:
 - **Core** — required by the deal → keep + clause review
 - **Supporting** — optional but useful → keep + clause review
-- **Extraneous** — irrelevant boilerplate → DEFAULT: delete
-- **Harmful boilerplate** — extraneous AND creates a risk vector
-  → DEFAULT: delete with prejudice + add exclusion clause
+- **Extraneous** — preserve harmless text unless removal is requested.
+- **Harmful boilerplate** — identify the concrete consequence, check existing
+  exclusions and compare narrowing with deletion.
 
-Cross-check candidates against [references/template-carryover-traps.md](references/template-carryover-traps.md)
-for known boilerplate patterns by contract type.
+Use [template examples](references/template-carryover-traps.md) as prompts
+for review. An example alone provides no authority to change the agreement.
 
-**D. User confirmation gate.** For each Extraneous/Harmful section, surface as:
-> "§X (title) — appears unrelated to your deal. Recommended action: DELETE
->  entire section. Confirm? [Y / Conditionalize / Keep]"
+**D. Scope of edits.** Honor confirmed decisions. Never treat silence as
+permission to delete, condition or supplement a provision. Flag unrelated
+material risks separately without reopening settled terms.
 
-If user does not respond: default DELETE for Harmful, CONDITIONALIZE for
-Extraneous (tag `[ASSUMPTION]`).
-
-**E. Self-challenge.** Before any clause-level refinement in Steps 2–7, ask:
-> "Would the client be better off if this section did not exist at all?"
-> If yes, the recommendation must be DELETION, not refinement.
+**E. Necessity.** Identify what would happen if the clause were left alone.
+Preserve existing protections and choose the smallest authorized change.
 
 ### Step 0b — Numerical Direction Test (parameter sensitivity)
 
-For EVERY numerical parameter (days, %, $, ratios, thresholds, caps, floors)
-being added, modified, or accepted, write out:
+For each in-scope numerical change, verify the units, start event, exceptions,
+exact boundary and both endpoints internally.
 
 1. **f(X)**: clause payoff as function of the parameter
 2. **f(X→min) vs f(X→max)**: who benefits at each endpoint?
 3. **Direction**: which way moves user's payoff in the favorable direction?
-4. **Proposed modification** must move the parameter in (3)'s direction.
+4. **Proposed modification** must reflect the agreed objective and preserve settled terms.
 
 **Worked example (the failure mode this guards against)**:
 > Clause: "未在广告服务展开前 X 个工作日收到取消通知 → 客户付费"
-> f(X=0)  = client never pays (any-time free cancellation) = client-OPTIMAL
-> f(X→∞) = client always pays = client-WORST
+> At X=0 a notice received before launch satisfies the deadline.
+> When X exceeds the time available, a new notice cannot meet it.
 > ∴ Direction: smaller X is better for client.
 > Modification "2 → 5" is a DIRECTION ERROR — moves the parameter the wrong way.
 
-**Mandatory output table** (in every redline that touches a number):
+**Optional calculation table** (when useful to explain a numerical change):
 
 | Clause | Parameter | f(X) | Endpoint test | User-favorable direction | Proposed change | Direction OK? |
 |--------|-----------|------|---------------|--------------------------|-----------------|---------------|
 
-Failure of Step 0b on any numerical modification = analytical Tier 4 error;
-redline must be reverted before output.
-
-### Step 0 Output (verbatim, before Step 1)
-
-The skill MUST render the Step 0a mismatch matrix and the Step 0b direction
-test (if any numerical changes are proposed) in the visible output before
-proceeding to Step 1. Without these tables in the visible output, the review
-is incomplete.
+Correct any change that fails the test before delivery. Keep internal
+checks out of the response unless requested or useful to the decision.
 
 ---
 
@@ -129,7 +160,7 @@ Before analyzing content, verify completeness:
 - Confirm draft vs. executed status
 - Check for truncation
 
-**Determine position** — ask if unclear: "Which party are you?"
+**Determine position** from available materials before asking for clarification.
 - Customer/vendor, buyer/seller, licensor/licensee, receiving/disclosing party
 
 **Assess power dynamic:**
@@ -141,7 +172,7 @@ Before analyzing content, verify completeness:
 
 ## Step 2: Risk Scan (CUAD 41 + Extensions)
 
-Scan the contract against all categories in [references/cuad-categories.md](references/cuad-categories.md). For AI product contracts, include categories A1-A12.
+For full reviews, screen the contract against all categories in [references/cuad-categories.md](references/cuad-categories.md), including A1-A12 for AI product contracts.
 
 ### Risk Tiers
 
@@ -152,7 +183,9 @@ Scan the contract against all categories in [references/cuad-categories.md](refe
 | 2 | Medium | Likely material cost or regulator engagement; litigation uncertainty |
 | 1 | Low | Mitigable via process or disclosure adjustments |
 
-### AI Agent Red Flags (auto-Tier 3+ unless rebutted)
+### AI Agent Red Flags (Tier 3+ when applicable unless rebutted)
+
+Verify applicability and preserve uncertainty when facts are missing.
 
 | Code | Red Flag |
 |------|----------|
@@ -169,7 +202,7 @@ Scan the contract against all categories in [references/cuad-categories.md](refe
 
 ## Step 3: Benchmark Against Market Standards
 
-Compare every flagged term against [references/market-benchmarks.md](references/market-benchmarks.md). Use the appropriate document-type checklist (NDA / SaaS / M&A / Payment / AI Product).
+For selected benchmarks, compare relevant terms against [references/market-benchmarks.md](references/market-benchmarks.md). Use the appropriate document-type checklist (NDA / SaaS / M&A / Payment / AI Product).
 
 For each flagged term, assess **negotiability** (High/Medium/Low/None) based on power dynamics.
 
@@ -177,19 +210,37 @@ For each flagged term, assess **negotiability** (High/Medium/Low/None) based on 
 
 ## Step 4: Upstream-Downstream Mapping (AI Products)
 
-For AI product contracts, generate the mapping table per [references/upstream-mapping.md](references/upstream-mapping.md):
+For each relevant act, record the actor, counterparty, object, scope,
+source, trigger, deadline, performer and party retaining responsibility.
+Check authority for direct supply separately from onward use. Separate
+customer payment from any settlement between affiliates. For a separate
+operator, establish whether an intercompany payment occurs, who pays whom,
+the contractual basis and only then which tax or payment requirements
+apply. Do not assume a payment from the service location alone. A customer's duty
+cannot establish that the provider discharged an independent duty.
+
+For further delegation, distinguish permission to engage a supplier, the
+obligation to pass on specific restrictions, the supplier's written acceptance,
+actual performance and evidence of performance. Compare the same data,
+locations, operations and notice triggers. A missing certificate does not
+by itself establish nonperformance.
+
+Use [the mapping reference](references/upstream-mapping.md) for relevant
+dependencies. Show a table if it helps the reader.
 
 | Upstream Constraint | Downstream Impact | Technical/Process Mitigation | Back-to-Back Clause |
 |--------------------|-------------------|------------------------------|---------------------|
 | *(fill per contract)* | | | |
 
-Cover at minimum: use restrictions, redistribution, output responsibility, data/training, content policy, rate limits, suspension/termination, audit, policy change, region/sanctions.
+For full reviews, screen relevant use restrictions, redistribution, output responsibility, data/training, content policy, rate limits, suspension/termination, audit, policy change, region/sanctions.
 
 ---
 
 ## Step 5: Multi-Jurisdiction Assessment
 
-For Tier 3+ risks, evaluate enforceability and litigation exposure per [references/jurisdiction-disputes.md](references/jurisdiction-disputes.md). Cover at minimum:
+For material Tier 3+ issues with collective or cross-border exposure, use
+[the disputes reference](references/jurisdiction-disputes.md) and assess
+the applicable items in relevant jurisdictions.
 
 1. **Class size & commonality**: Uniform defect or statement causing common harm?
 2. **Actionable statements**: Ads, ToS promises, SLA as uniform misrepresentation?
@@ -205,6 +256,10 @@ For Tier 3+ risks, evaluate enforceability and litigation exposure per [referenc
 ## Step 6: Output
 
 ### Output Format
+
+Lead with the requested decision. Use only relevant sections of this example.
+Show any material uncertainty, its effect and the one fact or source needed
+to resolve it. Consolidate repeated requests for the same evidence.
 
 ```markdown
 # Contract Review: [Document Name]
@@ -239,7 +294,7 @@ For each issue:
   - **Risk Tier:** [1-4]
   - **Compliance rationale:** [one sentence]
   - **Litigation rationale:** [one sentence + damages model]
-  - **Consequences if breaks:** [≥2 items]
+  - **Consequences if breaks:** [supported consequences]
   - **Market Standard:** [from benchmarks]
   - **Negotiability:** [High/Medium/Low]
   - **Redline:** [replacement text]
@@ -271,7 +326,7 @@ For each issue:
 |---|-------|-----|----------|---------------|----------|
 
 ## Final Recommendation
-- **Sign / Sign after P0 edits / Do not sign**
+- **Sign / Conditional on specified facts or edits / Do not sign**
 - **Pre-sign action list** (≤10 items)
 
 ---
@@ -283,7 +338,7 @@ reviewed by qualified legal counsel.*
 
 When the user provides a `.docx` file and wants a redlined version with tracked changes:
 
-1. Perform the full review (Steps 1-5)
+1. Complete the scoped review and check the proposed edits against the mandate.
 2. Write redlines JSON to a `.json` file:
 
 ```json
@@ -315,7 +370,10 @@ pip install python-docx lxml  # first time only
 python scripts/apply_redlines.py <original.docx> <redlines.json> [output.docx]
 ```
 
-Output defaults to `<original>_redlined.docx`. The script generates proper OOXML tracked changes (`w:ins`/`w:del`) — the original document's formatting is fully preserved. Open in Word and use Review → Track Changes to accept/reject each change.
+Output defaults to `<original>_redlined.docx`. Verify the actual original
+text, formatting, prior comments and revisions. Check that rejecting only
+the new changes restores the incoming text. Do not claim preservation
+without checking the output.
 
 **Critical**: The `original` field must contain the **exact text** as it appears in the document. Read the document first and copy text verbatim.
 
@@ -328,6 +386,6 @@ Output defaults to `<original>_redlined.docx`. The script generates proper OOXML
 - **Jurisdiction matters**: Note when enforceability varies by jurisdiction
 - **Express uncertainty**: State clearly when interpretation is ambiguous
 - **No hallucination**: Only reference text actually present in the document
-- **Show what's acceptable**: Always include "Reviewed & Acceptable" section
+- **Show what's acceptable**: Identify provisions worth retaining where helpful
 - **Document status**: If already executed, review is informational only
 - **Source citations**: When citing statutes or regulations, provide jurisdiction + article/section + source

@@ -8,11 +8,15 @@
 legal_package/
 ├── README.md                              ← 本文件
 ├── agent/
-│   └── system-prompt.md                   ← Agent system prompt (v3.2，已脱敏)
+│   └── system-prompt.md                   ← Agent system prompt (v3.3，已脱敏)
 └── skills/
     ├── ai-legal-contract-review/          ← 主分析 skill（合同审查 + CUAD + 多法系）
     │   ├── SKILL.md
+    │   ├── examples/                         ← 虚构审查记录与待核对结论
+    │   ├── tests/                            ← Python 回归测试
+    │   ├── verification/Review.lean          ← 必要条件的 Lean 4 证明
     │   ├── references/
+    │   │   ├── review-gate.md
     │   │   ├── company-product-baseline.md   ← 通用空白模板（每个项目填入）
     │   │   ├── cuad-categories.md
     │   │   ├── jurisdiction-disputes.md
@@ -20,6 +24,8 @@ legal_package/
     │   │   ├── template-carryover-traps.md
     │   │   └── upstream-mapping.md
     │   └── scripts/
+    │       ├── review_gate.py
+    │       ├── text_checks.py
     │       └── apply_redlines.py
     ├── safe-docx-edit/                    ← 安全编辑 .docx（保留 tracked changes）
     │   ├── SKILL.md
@@ -35,11 +41,10 @@ legal_package/
 
 ### 1. Agent system prompt
 将 `agent/system-prompt.md` 作为目标平台 (Claude / Alice / 自建 harness)
-的 system prompt。**Part 4 (Engagement Baseline)** 需要用户在每个项目开始
-时填入或经访谈补全。
+的 system prompt。**Part 4 (Engagement Baseline)** 优先沿用已核实的本项目资料，仅补会改变判断的缺项。
 
 ### 2. Skills
-- **ai-legal-contract-review** — 主 skill。使用前先填写
+- **ai-legal-contract-review** — 主 skill。按需核对
   `references/company-product-baseline.md` 中的留空字段（公司架构 / 产品 /
   上游依赖 / 高风险领域）。
 - **safe-docx-edit** — 用于输出带 tracked changes 的 Word 文档（agent 提
@@ -50,6 +55,14 @@ legal_package/
 - **模型**: Claude Opus 4.x / Sonnet 4.x（推理深度优先）
 - **必备工具**: Read, Write, Edit, Bash, Glob, Grep, WebSearch, WebFetch
 - **可选 MCP**: lark-mcp（如需飞书联动）
+
+### 4. 按具体决定核对证据
+
+参见[运行指引及虚构示例](skills/ai-legal-contract-review/references/review-gate.md)。
+主程序或独立审查人先确定必要事项并提供经核实的记录。模型只提交待核对的结论。
+程序按项目、版本、行为范围及当事人分别核对，列出缺项、冲突与证据出处。
+日常执行使用 Python 3.10 以上版本。Lean 4 只在修改规则时验证部分必要条件。
+仅安装提示词不会隔离权限，也不会自动核实事实或法条。示例不含实际业务数据。
 
 ## 脱敏说明
 

@@ -1,0 +1,8 @@
+{
+  "project": "Example-A",
+  "version": "2",
+  "scope": "Archive service, region 1, 2030",
+  "decision": "appointment",
+  "claims": {"authorization": "satisfied", "flow_down": "satisfied", "undertaking": "satisfied"},
+  "hold": false
+}
