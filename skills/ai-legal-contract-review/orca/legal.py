@@ -217,7 +217,19 @@ def join(c,s,scope):
                 alerts[str(len(alerts))]=dict(source=path+' '+a['id'],
                     question='Review conditional entitlement separately from wording and price.',
                     effect=a['excerpt'])
+        # Text extracted from a PDF often wraps within sentences. Preserve every
+        # locator but handle repeated line-break cues as a single source check.
+        soft={'possible_truncation','dangling_end','uneven_delimiters'}
+        wrap=[a for a in f['alerts'] if a['code'] in soft]
+        grouped=f.get('projection')=='utf8_lines' and len(wrap)>=5
+        if grouped:
+            marks=', '.join(a['id']+' '+a['code'] for a in wrap)
+            alerts[str(len(alerts))]=dict(source=path+' '+marks,
+                question='逐一回对换行、成对符号和截断提示，哪些是实际缺文',
+                effect='定位见 scan.json。排版换行无须逐行取证，实际缺文需单列并复核法律后果。')
         for a in f['alerts']:
+            if grouped and a['code'] in soft:
+                continue
             alerts[str(len(alerts))]=dict(source=path+' '+a['id'],question=a['code'],effect=a['excerpt'])
     add('scan',alerts)
     need(rows or scope['route']!='claim','claim requires a question')

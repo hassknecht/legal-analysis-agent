@@ -51,6 +51,27 @@ class Trigger(unittest.TestCase):
             self.assertEqual(set(r['rights']),{'onward_license','third_party_use','public_content'})
 
 
+    def test_wrapped_text_keeps_locators_and_hard_defects_separate(self):
+        with TemporaryDirectory() as t, patch.object(legal,'ROOT',Path(t)):
+            c=Path(t)/'case'
+            for sub in ['control','reports','host']:
+                (c/sub).mkdir(parents=True)
+            for role in legal.ROLES:
+                legal.save(c/'reports'/(role+'.json'),{'issues':{}})
+            f=c/'terms.txt'
+            f.write_text('The shipment is subject to\n'*6+'The vendor holds theFees collected.\n')
+            data=scan(f)
+            self.assertEqual(len(data['alerts']),7)
+            legal.save(c/'control/scan.json',dict(files={'terms':data}))
+            state={'snapshot':'c'*64,'sealed':{r:{} for r in legal.ROLES}}
+            legal.join(c,state,dict(prior={},required={},protected={},route='contract'))
+            rows=list(legal.read(c/'control/union.json').values())
+            self.assertEqual(len(rows),2)
+            self.assertEqual(rows[0]['source'].count('dangling_end'),6)
+            self.assertIn('L6',rows[0]['source'])
+            self.assertEqual(rows[1]['question'],'joined_words')
+
+
 class Mandate(unittest.TestCase):
     def test_report_and_rewrite_have_different_authority(self):
         row={'time':'weekly reconciliation'}
