@@ -2,9 +2,11 @@
 
 
 
-## Orca 双人审查 2.1
+## Orca 双人审查 3.0
 
 参阅 [启动说明](skills/ai-legal-contract-review/orca/START.md)、[鉴定式与请求权](skills/ai-legal-contract-review/orca/docs/Method.md) 及 [复核记录](skills/ai-legal-contract-review/orca/docs/Protocol.md)。从仓库运行时，在 skills/ai-legal-contract-review/orca 目录执行 python3 tools/checks.py setup。由已获准的 Gemini 会话初审，另一模型的主会话独立复核后合并。只作定位时不调度。Lean 检查已提交的要件、证据条件、争点及修改授权。检查结果不构成签署许可。请只使用虚构材料测试公开项目。
+
+[九个模块与运行示例](skills/ai-legal-contract-review/orca/docs/Modules.md)涵盖权利义务、规则适用、请求权及依据范围、许可、冲突、反例、履行与最小修改。进入 orca 目录执行 `sh start.sh`，使用已安装的 Lean 4.19.0 执行 `sh start.sh verify`。
 
 ## 目录结构
 

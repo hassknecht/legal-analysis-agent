@@ -1,11 +1,14 @@
-# Orca Legal 2.1
+# Orca Legal 3.0
 
-从 [START.md](START.md) 安装并运行虚构案。保留原有项目，使用新的独立目录。
+在 macOS 或 Linux 上解压，用 Python 3.10 以上版本执行 `sh start.sh`。演示只使用虚构资料，依次计算请求权、许可冲突、上下游义务及最小修改。双击发行包中的 Guide.html 可离线查看操作手册。在已有项目旁新建目录，保留历史案卷与版本。
 
-- [审查方法与示例](docs/Method.md)
-- [证据格式与结案条件](docs/Protocol.md)
-- [Gemini 联调与下一轮盲测](docs/Acceptance.md)
-- [初审](prompts/primary.md) · [独立复核](prompts/reviewer.md) · [授权范围](prompts/limits.md) · [合并](prompts/settle.md)
-- [Lean 规则](verification/Decision.lean) · [执行入口](legal.py)
+| 需要完成的工作 | 入口 |
+|---|---|
+| 环境、真实双会话调度及一次定点返工 | [START.md](START.md) |
+| Gemini 初审与独立复核 | [初审](prompts/primary.md) · [复核](prompts/reviewer.md) · [共同要求](prompts/limits.md) · [复核会话合并](prompts/settle.md) |
+| 鉴定式审查与独立证据 | [审查方法](docs/Method.md) · [案卷格式](docs/Protocol.md) |
+| 九个 Lean 模块及输入示例 | [模块和运行命令](docs/Modules.md) |
+| 按原件生成标记稿与清洁稿 | [Word 修订](docs/WordPatch.md) |
+| 回归测试与前瞻评估 | [验收](docs/Acceptance.md) |
 
-只将可提供给所选服务的案卷置入工作区。模型账户、Orca 和 Lean 工具链须在宿主另行安装。真实案件、评分和历史答案不随项目分发。
+`sh start.sh test` 运行本地测试。`sh start.sh verify` 另需 Lean 4.19.0。单独的模型账户、Orca CLI 和 Gemini CLI 由宿主提供。命令不会自动发件、批准交易或上传客户资料。真实合同、评分和历史答案保存在项目外的私人空间。源代码的启动脚本优先使用随包的固定版本或仓库中的对应目录。

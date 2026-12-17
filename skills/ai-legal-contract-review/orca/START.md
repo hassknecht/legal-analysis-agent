@@ -1,6 +1,18 @@
-# Orca 法律审查 2.1
+# Orca 法律审查 3.0
 
 默认由 Gemini 初审，当前非 Gemini 主对话承担独立复核、调度与合并。两名审查者可以并行读同一个版本。只定位、摘录或简单核对数字，由主对话直接完成。程序不自动签字、修改原件、发件或代替有权人接受风险。
+
+## 快速启动
+
+进入解压后的 Orca-Legal 目录，运行以下第一行即可完成离线演示。第二行跑完整回归测试。已配置 Lean 4.19.0 后可用第三行同时编译、运行测试并检查案例命题。只运行本机脚本不会派发模型。需要 Orca 时按第 2 节继续。发行压缩文件提供完整性清单，如修改了程序或说明，请保留原始副本核对，开发时可直接使用相应单项命令。
+
+```sh
+sh start.sh
+sh start.sh test
+sh start.sh verify
+```
+
+九个模块的示例、关联条件和未覆盖范围见 docs/Modules.md。查看虚构许可反例时，四个数字依次表示原稿、只修第一处、只修第二处、两处均修。程序检查提出的法律解释，不代替查清事实和适用依据。
 
 ## 1. 安装和本机检查
 
@@ -14,9 +26,10 @@ python3 tools/checks.py test
 python3 tools/checks.py demo
 python3 -B -m unittest discover -s tests
 lean --version
-lean verification/Decision.lean
+python3 tools/lean_build.py
 lean .runtime/ai-legal-contract-review/verification/Review.lean
 python3 legal.py demo
+python3 legal.py demo-all
 ```
 
 如果没有 Lean，按 [Lean 安装说明](https://lean-lang.org/install/) 安装 elan，在项目根目录执行 elan toolchain install leanprover/lean4:v4.19.0。仓内 lean-toolchain 固定版本。demo 检查五种不满足和四种满足条件的处置，还会编译三种请求权结论。看到 certificate.status 为 verified 才表示本机实际运行。missing、failed 或 unavailable 均保持待审。
@@ -59,9 +72,10 @@ python3 legal.py seal example01 reviewer --mode host
 python3 legal.py inspect example01
 python3 legal.py seal example01 primary --mode native
 python3 legal.py join example01
+python3 legal.py spec example01 settle
 ```
 
-join 汇集初审、独立复核、主审预定、前轮及全文扫描事项，生成议题表和待填写的独立证据表。主对话此时才看初审报告。核证人查核事实，填写 host/evidence.json。主会话填写 resolution.json，详见 docs/Protocol.md。演示案和所有设有 protected 的案件还须将拟交付意见写入 out/opinion.md。执行 python3 legal.py digest example01，由核证人逐项对照，登记两份摘要及核对结果至 host/evidence.json 的 delivery 对象后再 pin。拟保留原文时先问是否已有足够覆盖，不得把处理建议自动写成“已获批准”。
+settle 由主对话执行，只在双方固定并汇集后提供第二阶段任务书。join 汇集初审、独立复核、主审预定、前轮及全文扫描事项，生成议题表和待填写的独立证据表。主对话此时才看初审报告。核证人查核事实，填写 host/evidence.json。主会话填写 resolution.json，详见 docs/Protocol.md。演示案和所有设有 protected 的案件还须将拟交付意见写入 out/opinion.md。执行 python3 legal.py digest example01，由核证人逐项对照，登记两份摘要及核对结果至 host/evidence.json 的 delivery 对象后再 pin。拟保留原文时先问是否已有足够覆盖，不得把处理建议自动写成“已获批准”。
 
 ```sh
 python3 legal.py pin example01

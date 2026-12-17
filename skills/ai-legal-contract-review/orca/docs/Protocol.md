@@ -4,7 +4,7 @@
 
 每案在 matters 下。原件、审批及决定采用同一个范围。只放有权使用的原件，包含主协议、在用附件和变更证据。旧案只读。分工由 AGENTS.md 定义，具体任务书由 spec 生成。不要把题目的后续纠错、评分表、其他结果或敏感信息放在模型可读范围。冻结时计算摘要。能写控制目录的人仍能篡改记录，正式使用须把可信原件、审批和记录副本交由独立人员或受控存储保管。当前应用不提供身份认证和操作系统级文件隔离。
 
-冻结前的 scope.json 保留 init 生成的内容，按本次指示仅填 required 和 protected。例如以下两项分别是一定要分析的主张，以及不应由模型代为改动的条件。
+冻结前的 scope.json 保留 init 生成的内容，按本次指示填写 required、protected 及必要的 checks，参看 docs/Modules.md。例如以下两项分别是一定要分析的主张，以及不应由模型代为改动的条件。
 
 ```json
 {
@@ -17,7 +17,7 @@
 
 ## 独立报告与合并
 
-spec 提供当前摘要和报告样例。每个角色的 reader 填真实不同的会话标识，issues 按本报告内唯一的短英文编号记录 source、question、effect。中文显示在字段值中。seal 检查版本和报告编号，原生模式还核对指定任务及派发回执。只校验身份字符串不证明是两个独立的人。join 后读取 control/union.json。各报告中的同类发现保留独立编号，交付时则只说明一次。没有记录的案件不能得到肯定检查结果。
+spec 提供当前摘要和报告样例。每个角色的 reader 填真实不同的会话标识，issues 按本报告内唯一的短英文编号记录 source、question、effect。中文显示在字段值中。seal 检查版本和报告编号，原生模式还核对指定任务及派发回执。只校验身份字符串不证明是两个独立的人。join 后运行 python3 legal.py spec 案号 settle，主会话读取 control/union.json。各报告中的同类发现保留独立编号，交付时则只说明一次。没有记录的案件不能得到肯定检查结果。
 
 resolution.json 中按顺序填写 question、rule、application、conclusion 四段文字。每条记录填 state、reason 和 proof。proof 为证据类别到 host/evidence.json 中记录编号的映射。用真实的带前缀争点编号替换以下演示中的 Q。各证据可来自同一有效文件，但每一项都要解释证明对象。
 
@@ -55,17 +55,13 @@ unchanged、wordingFixed、businessOK 只记录事实，不足以关闭。若只
 
 ## 请求权与产品
 
-claim 限单一权利人、义务人、救济及法域。resolution.claim 使用 claimant、respondent、law、remedy、proposed、paths。每条 paths 填 basis_id、basis_source、application 以及取值 yes、no、unknown 的 basis、arose、survives、enforceable。proposed 是各备选基础合并后的主张，三值同上。核证人须在 host.claim 独立登记除 proposed 外完全相同的字段。主张金额、举证分配和竞合仍需法律判断。以下为虚构的一条路径。
-
-```json
-{"basis_id":"price","basis_source":"合同第4条","application":"已交付，是否到期尚缺凭证","basis":"yes","arose":"yes","survives":"yes","enforceable":"unknown"}
-```
+claim 限单一权利人、义务人、救济及法域。resolution.claim 默认只填写 proposed，值为 yes、no 或 unknown。由核证人填写 host/evidence.json 中的 modules.grounds，格式见 examples/grounds.json 和 docs/Grounds.md。程序从有效规则、每项证据及抗辩由下至上推导路径。另有填写的路径或主体信息须与计算结果完全一致。旧版 host.claim 不能代替底层记录。若只能排除已查依据，检索范围不全时合并结论为 unknown。主张金额、举证分配及竞合仍须法律判断。
 
 product 必须给 inputs/product.json。分别参照 examples 目录的 B2B、B2C 和 B2B2C 样例。实际合同准据法与销售市场分开。内置调查清单为 CN、EU、US、US-CA，需另核成员国和其他市场。未知范围不能作完整肯定判断。对拟肯定的产品结论还须提供 host/product-record.json 和 product-proposal.json，按 .runtime/ai-legal-contract-review/references/scoped-workflows.md 核查，把 product-record.json 的独立 SHA-256 写进 host/evidence.json 的 product_sha256。可先用 python3 tools/checks.py run product --record examples/product-record.json 查看模拟缺口。对于合同授权链、委任、开通及履约核验，沿用 .runtime/ai-legal-contract-review/references/review-gate.md 的独立记录和 tools/checks.py run review。旧版 examples/claim-record.json 专供该辅助命令，不是本版 claim 列表格式。
 
 ## 词级复核
 
-edit 时把候选放在 draft/，核实每一处改动能否撤销，host/evidence.json 另填 minimality_checked。Word 模式冻结前备 inputs/original.docx 和 inputs/mandate.json，参考 examples/mandate.json。p1 起按正文及表格段落顺序，列准改段及需保护的文字，原稿指纹可用 shasum -a 256 取得。候选为 draft/revised.docx，需要清洁版时另放 draft/clean.docx。先运行 python3 legal.py word 案号，首次缺独立评估返回 1 属预期。按 scoped-workflows.md 中的 bundle、decisions 和逐项替换填写 host/assessment.json，reviewer 必须与复核会话一致。pin 后 check 再比对文件与评估。复杂嵌套修订只作提示。另核旧修订、批注、版式、页眉页脚、交叉引用与清洁稿。这里只提供审查器，不生成 Word 修订。
+edit 时把候选放在 draft/，核实每一处改动能否撤销，host/evidence.json 另填 minimality_checked。Word 模式冻结前备 inputs/original.docx 和 inputs/mandate.json，参考 examples/mandate.json。p1 起按正文及表格段落顺序，列准改段及需保护的文字，原稿指纹可用 shasum -a 256 取得。候选为 draft/revised.docx，需要清洁版时另放 draft/clean.docx。先运行 python3 legal.py word 案号，首次缺独立评估返回 1 属预期。按 scoped-workflows.md 中的 bundle、decisions 和逐项替换填写 host/assessment.json，reviewer 必须与复核会话一致。pin 后 check 再比对文件与评估。复杂嵌套修订只作提示。另核旧修订、批注、版式、页眉页脚、交叉引用与清洁稿。可以先按 docs/WordPatch.md 用 tools/word_patch.py 在副本上生成修订稿和清洁稿，再由独立复核会话对照原件。逐段提供 modules.minimal。普通文本和未改稿格式见 docs/Modules.md。
 
 ## 形式证明边界
 

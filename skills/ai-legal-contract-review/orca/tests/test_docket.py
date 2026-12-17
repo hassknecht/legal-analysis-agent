@@ -96,6 +96,17 @@ class Docket(unittest.TestCase):
         write(self.res, self.opinion)
         write(self.evidence, self.host)
 
+    def test_settlement_only_after_join(self):
+        self.start()
+        self.cli("freeze")
+        self.cli("spec","settle",code=2)
+        for role,mode in (("primary","manual"),("reviewer","host")):
+            self.report(role)
+            self.cli("seal",role,"--mode",mode)
+        self.cli("spec","settle",code=2)
+        self.cli("join")
+        self.assertIn("control/union.json", self.cli("spec","settle"))
+
     def test_packets_and_independent_sealing(self):
         self.start()
         info = self.cli("freeze")

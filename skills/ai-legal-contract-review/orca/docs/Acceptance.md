@@ -23,3 +23,10 @@
 ```csv
 case_id,arm,provider,model,version,started_at,submitted_at,ready_at,wall_seconds,human_seconds,first_hit,overreach,unnecessary_edits,repeated_questions,missed_effect,lean_status,source_reference,reviewer,notes
 ```
+
+
+## 离线与实际运行分开记录
+
+从干净目录执行 sh start.sh，核实四种许可方案及其他三组示例。sh start.sh test 检验基础检查与整个工作流。sh start.sh verify 须见到 Lean 版本、各文件编译成功及演示命题 verified。若测试程序找到 Lean，会额外执行实际证明。未安装时只核对本地计算与拒绝误报的行为。测试所用会话和回执为虚构输入。真实联调须单独记录。
+
+三种失败应当能复现。改动一个方向或版本后不得沿用原依据。删去一条待核的独立情景后，修改前后比对须停止。保留两条独立授权却只改一处时，仍要标出另一个反例。两个读者先分别固定报告，未 join 前不能取得合并任务书。前瞻评估须在工作区外保存盲底，不能把旧案复跑计成新的独立样本。

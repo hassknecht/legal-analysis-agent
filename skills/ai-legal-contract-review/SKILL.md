@@ -12,6 +12,8 @@ Dual-perspective (compliance + litigation) contract analysis combining CUAD risk
 
 In a two-reader assignment use [START](orca/START.md), [role instructions](orca/AGENTS.md) and [evidence requirements](orca/docs/Protocol.md). The Gemini reader and the host each read the frozen record independently. The host seals its own review before seeing the first assessment. Carry material issues across drafts, including rights triggered by unchanged words. Check existing coverage and actual assent separately. Apply the smallest sufficient edit, preserving settled terms. Do not authorize a protected change from a warning alone. Follow [the claim method](orca/docs/Method.md) for distinct remedies, alternative grounds, affirmative and negative findings, and unresolved elements. Run the local checks before reporting a verified result. A missing receipt, unavailable proof or unverified fact must be disclosed.
 
+For Orca 3.0, consult orca/docs/Modules.md. Derive each claim from scoped findings and check the independently reviewed list before rejecting every basis. Test each grant in isolation. Keep access, use, sublicensing and pricing separate. Compare the original and repaired scenarios, then withdraw changes one at a time against the actual document. The host reconciles both reports after join. Run only checks relevant to the requested decision.
+
 ## Company & Product Context
 
 Use [the engagement baseline](references/company-product-baseline.md) and

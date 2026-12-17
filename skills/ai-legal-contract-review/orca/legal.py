@@ -407,7 +407,7 @@ def main():
             for k in ('word','clean','retry'):
                 a.add_argument('--'+k,action='store_true')
         if op in ('spec','seal'):
-            a.add_argument('role',choices=ROLES)
+            a.add_argument('role',choices=ROLES+('settle',) if op=='spec' else ROLES)
         if op=='seal':
             a.add_argument('--mode',required=True,choices=('manual','host','native'))
         if op=='dispatch':
@@ -437,6 +437,12 @@ def main():
             return dict(**s,route=scope['route'],legal_approval=False)
         need(scope['route']!='quick','quick is extract only')
         if a.op=='spec':
+            if a.role=='settle':
+                need('joined' in s and set(s['sealed'])==set(ROLES),'join both sealed readings first')
+                return '\n'.join([f"沿用独立复核主会话。案件 matters/{c.name}，版本 {s['snapshot']}。",
+                    '读取本案两份报告、原件、scope.json 和 control/union.json。不得更改独立报告或证据。',
+                    '需核对的专项记录 '+encode(read(c/'control/scan.json')['checks']),
+                    (ROOT/'prompts/settle.md').read_text(encoding='utf-8')])
             need(a.role not in s['sealed'],'sealed')
             return packet(c,s,a.role)
         if a.op=='dispatch':
