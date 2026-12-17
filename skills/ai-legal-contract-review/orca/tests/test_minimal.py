@@ -57,6 +57,52 @@ class LiteralEdits(unittest.TestCase):
                          alternatives=[[dict(old='rapidly and ', new='')]])
         self.assertEqual(self.check()['blockers'], ['cheaper alternative 0'])
 
+    def test_equivalent_retention_edits_choose_smaller_change(self):
+        long = [dict(old='forever', new='for ten days')]
+        short = [dict(old='forever', new='for 10 days')]
+        self.data.update(source='The print shop may keep proofs forever.',
+                         required=[], forbidden=['keep proofs forever'], preserve=[],
+                         equivalents=[['keep proofs for ten days.', 'keep proofs for 10 days.']],
+                         candidate='The print shop may keep proofs for ten days.',
+                         edits=long, alternatives=[short])
+        result = self.check()
+        self.assertEqual(result['blockers'], ['cheaper alternative 0'])
+        self.assertEqual(result['alternatives'], [(0, False), (12, True)])
+        self.data.update(candidate='The print shop may keep proofs for 10 days.',
+                         edits=short, alternatives=[long])
+        result = self.check()
+        self.assertEqual(result['status'], 'localPass')
+        self.assertEqual(result['changed_characters'], 12)
+        self.assertEqual(result['withdrawal_safe'], [False])
+
+    def test_equivalents_require_each_group_and_all_required_terms(self):
+        self.data.update(required=['Fees remain fixed.'],
+                         equivalents=[['keep proofs for ten days', 'keep proofs for 10 days'],
+                                      ['print two copies', 'print 2 copies']])
+        self.assertFalse(self.check()['blockers'])
+        self.data['equivalents'][1] = ['print 2 copies']
+        self.assertIn('targets_not_met', self.check()['blockers'])
+        self.assertIn('out_of_scope', self.check()['blockers'])
+        self.data['equivalents'][1].append('print two copies')
+        self.data['required'].append('Send a receipt.')
+        self.assertIn('targets_not_met', self.check()['blockers'])
+
+    def test_equivalent_only_and_extra_insertion(self):
+        self.data.update(source='Keep proofs.', candidate='Keep proofs for 10 days.',
+                         required=[], forbidden=[], preserve=[], alternatives=[],
+                         equivalents=[['proofs for 10 days.', 'proofs for ten days.']],
+                         edits=[dict(old='proofs.', new='proofs for 10 days.')])
+        self.assertFalse(self.check()['blockers'])
+        self.data['candidate'] = 'Keep all proofs for 10 days.'
+        self.data['edits'].append(dict(old='', start=4, new=' all'))
+        self.assertIn('out_of_scope', self.check()['blockers'])
+
+    def test_bad_equivalents(self):
+        for groups in (None, 'x', ['x'], [[]], [[None]], [[' ']], [['x', 'x']], [[{}]]):
+            with self.subTest(groups=groups), self.assertRaisesRegex(ValueError, 'invalid equivalents'):
+                self.data['equivalents'] = groups
+                self.check()
+
     def test_bad_offset_and_overlapping_matches(self):
         for edit in [dict(old='forever',new='',start=True), dict(old='a',new='b'),
                      dict(old='proofs forever',new='proofs never'),

@@ -1,5 +1,8 @@
 ---
-description: 两名核心审查者的法务复核
+description: Orca 3.0 双人法务审查
 ---
-先读 AGENTS.md 与 START.md。当前会话只做独立复核和调度。按事项编号执行，未核实权限前不要启动外部服务，不将参数拼成可执行命令。先只读原件并锁定独立意见，再看初审。
+先读 AGENTS.md 与 START.md。当前非 Gemini 主会话负责独立复核、调度和合并。下方参数仅为案号及业务指示，不得拼接为命令。纯定位直接答复。
+
+确认权限和范围，冻结本案后再派发 Gemini。先独立保存并固定复核报告，再读初审。核对回执和版本，合并后按 prompts/settle.md 逐项核查，检查 host/evidence.json 的 modules。无独立核证不得自行确认通过。未运行的检查及会话须明示。
+
 $ARGUMENTS

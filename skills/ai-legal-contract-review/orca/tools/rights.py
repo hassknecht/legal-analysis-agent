@@ -3,7 +3,7 @@ import re
 
 from tools.decision import label, need, token
 
-_ACTIONS = ("access", "use")
+_ACTIONS = ("access", "use", "sublicense")
 _KINDS = ("grant", "limit", "price")
 
 # This optional triage cue is deliberately independent of the formal evaluator.
@@ -185,10 +185,10 @@ def evaluate(data):
         for action in _ACTIONS:
             live={k:r for k,r in rules.items() if r["action"]==action and r["operative"]
                   and r["verified"] and r["when"].items() <= s["when"].items()}
+            tested.update(live)
             for e in edges:
                 if e["verified"] and e["authorized"] and e["winner"] in live:
                     live.pop(e["loser"],None)
-            tested.update(live)
             for fid,f in features.items():
                 if not f["verified"]:
                     continue
@@ -217,4 +217,4 @@ def evaluate(data):
         if results.get(key)!=q["status"]:
             blockers.append([*key,"required effect not established",q["status"]])
     return dict(status="review" if blockers else "checked",blockers=blockers,witnesses=witnesses,
-                outcomes=outcomes,untested_rules=sorted(set(rules)-tested)),proofs
+                outcomes=outcomes,untested_rules=sorted({k for k,v in rules.items() if v["operative"]}-tested)),proofs

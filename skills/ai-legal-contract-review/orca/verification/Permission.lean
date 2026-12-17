@@ -6,7 +6,7 @@ import Init
 namespace Rights
 
 inductive Action where
-  | access | use
+  | access | use | sublicense
   deriving DecidableEq
 
 inductive Kind where
@@ -55,6 +55,10 @@ theorem priceCannotGrant (s : Situation) (a : Action) (f : Feature)
 
 theorem accessCannotGrantUse (s : Situation) (f : Feature)
     (r : Rule) (h : r.action = .access) : permits s .use f r = false := by
+  simp [permits, applies, h]
+
+theorem useCannotSublicense (s : Situation) (f : Feature)
+    (r : Rule) (h : r.action = .use) : permits s .sublicense f r = false := by
   simp [permits, applies, h]
 
 theorem anotherScopeCannotGrant (s : Situation) (a : Action) (f : Feature)

@@ -62,6 +62,9 @@ def _bounded(source, text, patches, criteria):
         return [pos for literal in criteria[name] for pos in _occurrences(s, literal)]
     old = locations('forbidden', source)
     new = locations('required', text)
+    for group in criteria.get('equivalents', []):
+        for literal in group:
+            new.extend(_occurrences(text, literal))
     locks = locations('preserve', source)
     delta = 0
     for start, end, value, _ in patches:
@@ -83,13 +86,18 @@ def evaluate(data):
         words = data.get(name)
         need(isinstance(words, list) and all(label(w) for w in words)
              and len(set(words)) == len(words), 'invalid ' + name)
-    need(data['forbidden'] or data['required'] or data['preserve'], 'empty instructions')
+    groups = data.get('equivalents', [])
+    need(isinstance(groups, list) and
+         all(isinstance(group, list) and group and all(label(w) for w in group)
+             and len(set(group)) == len(group) for group in groups), 'invalid equivalents')
+    need(data['forbidden'] or data['required'] or data['preserve'] or groups, 'empty instructions')
     need(all(w in source for w in data['preserve']), 'missing protected source term')
     need(not set(data['forbidden']).intersection(data['required'] + data['preserve']),
          'contradictory instructions')
 
     def targets(text):
         return (all(w in text for w in data['required']) and
+                all(any(w in text for w in group) for group in groups) and
                 all(w not in text for w in data['forbidden']))
 
     def preserved(text):

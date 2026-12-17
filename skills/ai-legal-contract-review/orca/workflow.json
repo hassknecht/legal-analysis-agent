@@ -1,13 +1,47 @@
 {
- "version":2,"primary":"gemini","reviewer":"host","specialist":"manual-on-trigger",
- "routes":{
-  "quick":"extract only, no clearance",
-  "contract":"full document and incremental scope",
-  "edit":"independent reading before candidate, then word audit",
-  "deal":"supply, authority and actual settlement",
-  "product":"configuration, actors and each affected jurisdiction",
-  "claim":"one claimant, respondent, remedy and legal system per decision"
- },
- "proof":"required for a positive check",
- "correction_budget":1
+  "version": 3,
+  "primary": "gemini",
+  "reviewer": "host",
+  "specialist": "manual-on-trigger",
+  "routes": {
+    "quick": "extract only, no clearance",
+    "contract": "full document and incremental scope",
+    "edit": "independent reading before candidate, then word audit",
+    "deal": "supply, authority and actual settlement",
+    "product": "configuration, actors and each affected jurisdiction",
+    "claim": "one claimant, respondent, remedy and legal system per decision"
+  },
+  "proof": "required for every checked outcome",
+  "correction_budget": 1,
+  "checks": {
+    "claim": [
+      "grounds"
+    ],
+    "deal": [
+      "obligations"
+    ],
+    "edit": [
+      "minimal"
+    ],
+    "product": [],
+    "quick": [],
+    "contract": []
+  },
+  "automatic": {
+    "rights": [
+      "contract",
+      "deal",
+      "edit"
+    ]
+  },
+  "stages": [
+    "freeze",
+    "independent_readings",
+    "seal",
+    "join",
+    "attest",
+    "pin",
+    "check"
+  ],
+  "approval": false
 }

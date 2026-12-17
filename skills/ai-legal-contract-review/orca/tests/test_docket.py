@@ -1,4 +1,5 @@
 """Exercise the CLI with fictional dossiers. Only a real Lean installation may pass."""
+from copy import deepcopy
 import json
 import os
 from pathlib import Path
@@ -7,6 +8,8 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+
+from tools import grounds
 
 KIT = Path(__file__).resolve().parents[1]
 
@@ -236,10 +239,60 @@ class Docket(unittest.TestCase):
                     survives=survives, enforceable=enforceable)
 
     def pin_claim(self):
-        self.host["claim"] = {k: v for k, v in self.opinion["claim"].items() if k != "proposed"}
+        claim = self.opinion["claim"]
+        data = read(KIT / "examples/grounds.json")
+        subject = {k: claim[k] for k in ("claimant", "respondent", "law", "remedy")}
+        subject.update(scope="First instalment", act="pay")
+        data.update(subject, reviewer=self.host["owner"])
+        evidence = data["evidence"]
+        evidence["subject"].update(subject)
+        candidate = data["candidates"].pop()
+        rule = evidence["rules"].pop(candidate["basis_id"])
+        findings = {f["id"]: f for f in evidence["findings"]}
+        evidence["findings"] = []
+        data["coverage"].update(reviewer=data["reviewer"], candidates=[],
+                                reason="Reviewed all grounds for this payment.")
+        propositions = {"arose": "The payment condition was met.",
+                        "survives": "The payment obligation was released.",
+                        "enforceable": "The payment date has passed."}
+        for path in claim["paths"]:
+            key = path["basis_id"]
+            item = deepcopy(candidate)
+            item.update(basis_id=key, basis_source=path["basis_source"])
+            data["candidates"].append(item)
+            data["coverage"]["candidates"].append(key)
+            evidence["rules"][key] = dict(deepcopy(rule), **subject,
+                                         basis_source=item["basis_source"])
+            for element in item["elements"]:
+                phase = element["phase"]
+                polarity = path[phase]
+                if element["kind"] == "defeater" and polarity != "unknown":
+                    polarity = "no" if polarity == "yes" else "yes"
+                element.update(application=polarity, proposition=propositions[phase])
+                if polarity == "unknown":
+                    continue
+                finding = deepcopy(findings[element["id"]])
+                finding.update(basis_id=key, polarity=polarity, proposition=element["proposition"],
+                               source=f"Fictional payment file {key}, {phase}",
+                               reason=f"Payment record confirms {element['id']}={polarity}.")
+                evidence["findings"].append(finding)
+        report, _ = grounds.evaluate(data)
+        self.host.setdefault("modules", {})["grounds"] = data
+        claim["paths"] = report["paths"]
         write(self.evidence, self.host)
         write(self.res, self.opinion)
         self.cli("pin")
+
+    def test_legacy_claim_cannot_replace_missing_grounds(self):
+        self.prepare("claim")
+        claim = self.opinion["claim"]
+        claim.update(claimant="Ada", respondent="Ben", law="Fictionland",
+                     remedy="payment", proposed="yes", paths=[self.ground("one")])
+        self.host.setdefault("modules", {}).pop("grounds", None)
+        self.host["claim"] = {k: v for k, v in claim.items() if k != "proposed"}
+        write(self.evidence, self.host)
+        write(self.res, self.opinion)
+        self.cli("pin", code=2)
 
     def test_alternative_grounds_and_real_certificate_when_available(self):
         self.prepare("claim")

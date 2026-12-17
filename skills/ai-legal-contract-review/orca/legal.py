@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 from datetime import datetime, timezone
-from tools import decision as d, orca_transport as transport, scan_text
+from tools import decision as d, orca_transport as transport, scan_text, pipeline
 
 ROOT = Path(__file__).resolve().parent
 CASES = ROOT / "matters"
@@ -46,7 +46,7 @@ def hashed(files):
 def snapshot(c):
     return hashed([c/'brief.md',c/'scope.json',c/'inputs',c/'control/scan.json',
                    ROOT/'workflow.json',ROOT/'prompts',ROOT/'verification',ROOT/'legal.py',
-                   ROOT/'tools/decision.py',ROOT/'tools/scan_text.py',ROOT/'tools/orca_transport.py'])
+                   *sorted((ROOT/'tools').glob('*.py'))])
 
 
 def issue_text(x):
@@ -75,7 +75,7 @@ def create(c,a):
     for folder in ('inputs','control','reports','out','host','draft'):
         (c/folder).mkdir()
     save(c/'scope.json',dict(route=a.route,case=c.name,word=a.word,clean=a.clean,previous=parent,
-                             retry=a.retry,prior=prior,required={},protected={},primary=CONFIG['primary']))
+                             retry=a.retry,prior=prior,checks=[],required={},protected={},primary=CONFIG['primary']))
     (c/'brief.md').write_text((ROOT/'examples/brief.md').read_text(encoding='utf-8'),encoding='utf-8')
     save(c/'control/origin.json',dict(previous=parent,retry=a.retry,route=a.route,word=a.word,clean=a.clean))
     return {'created':c.name,'previous_count':len(prior),'next':'brief.md, scope.json, inputs/'}
@@ -120,16 +120,21 @@ def freeze(c):
             x=scan_text.scan(f)
             need(x['status']!='invalid','invalid '+f.name)
             scans[str(f.relative_to(c))]=x
+            if s['route'] in CONFIG['automatic']['rights'] and f.suffix.lower()!='.pdf':
+                x['tensions']=[dict(id=pid,**t) for pid,line in pipeline.project(f).items()
+                               for t in pipeline.rights.inspect_text(line)]
     product=None
     if s['route']=='product' or (c/'inputs/product.json').exists():
         cfg=read(c/'inputs/product.json')
         need(cfg['action'] in ('business_model','launch'),'product decision')
         product=legacy('product-scope','--record',c/'inputs/product.json')
-    save(c/'control/scan.json',dict(files=scans,product=product))
+    record=dict(files=scans,product=product)
+    record['checks']=pipeline.required(CONFIG,s,record)
+    save(c/'control/scan.json',record)
     snap=snapshot(c)
     state=dict(snapshot=snap,frozen=now(),sealed={})
     save(c/'control/state.json',state)
-    return dict(snapshot=snap,alerts=sum(len(x['alerts']) for x in scans.values()),route=s['route'],
+    return dict(snapshot=snap,checks=record['checks'],alerts=sum(len(x['alerts'])+len(x.get('tensions',[])) for x in scans.values()),route=s['route'],
                 stage='extract only' if s['route']=='quick' else 'parallel readings',legal_approval=False)
 
 
@@ -202,10 +207,13 @@ def join(c,s,scope):
     for role in ROLES:
         add(role,read(c/'reports'/(role+'.json'))['issues'])
     scans=read(c/'control/scan.json')
+    scans['checks']=pipeline.required(CONFIG,scope,scans)
     alerts={}
     for path,f in scans['files'].items():
         if f['status']!='scanned':
             alerts[str(len(alerts))]=dict(source=path,question='核查原件和非正文结构',effect='原文仍需核对')
+        for t in f.get('tensions',[]):
+            alerts[str(len(alerts))]=dict(source=path+' '+t['id'],question=t['question'],effect=t['effect'])
         for a in f['anchors']:
             if scope['route'] in ('contract','edit','deal'):
                 for kind,quote in a.get('rights',{}).items():
@@ -239,11 +247,11 @@ def join(c,s,scope):
     form=dict(snapshot=s['snapshot'],handling={k:'undecided' for k in scope['protected']},issues={k:dict(state='unresolved',proof={},reason='待核') for k in rows},
               stages=[{'stage':k,'text':''} for k in d.STAGES],conclusion='hold')
     if scope['route']=='claim':
-        form['claim']=dict(claimant='',respondent='',law='',remedy='',proposed='unknown',paths=[])
+        form['claim']=dict(proposed='unknown')
     save(c/'resolution.json',form)
-    save(c/'host/evidence.json',dict(snapshot=s['snapshot'],owner='',records={},change_authority={},unreviewed_sources=[],
+    save(c/'host/evidence.json',dict(snapshot=s['snapshot'],owner='',records={},modules={k:{} for k in scans['checks']},change_authority={},unreviewed_sources=[],
          full_text_checked=False,scope_checked=False,decisions_checked=False))
-    return dict(issues=list(rows),legal_approval=False,next='verify sources and prepare host register')
+    return dict(issues=list(rows),checks=scans['checks'],legal_approval=False,next='verify sources and prepare host register')
 
 
 def delivery(c):
@@ -272,7 +280,9 @@ def pin(c,s,scope):
              'review the actual opinion and resolution before attesting to their hashes')
         s['delivery']=delivery(c)
     if scope['route']=='claim':
-        need(isinstance(host.get('claim'),dict),'independent claim record')
+        g=host['modules']['grounds']
+        need(g.get('reviewer')==host['owner'],'independent element record')
+        pipeline.derive(g)
     if scope['route']=='edit':
         need(any(f.is_file() for f in (c/'draft').iterdir()),'missing actual candidate or no-change memo')
         s['candidate']=hashed([c/'draft'])
@@ -323,14 +333,18 @@ def decide(c,s,scope):
     rows=read(c/'control/union.json')
     claim=None
     if scope['route']=='claim':
-        claim=doc['claim']
-        need({k:v for k,v in claim.items() if k!='proposed'}==host.get('claim'),'claim differs from pinned record')
+        claim=pipeline.derive(host['modules']['grounds'])
+        need(all(k in claim and v==claim[k] for k,v in doc['claim'].items() if k!='proposed'),
+             'claim differs from established elements')
+        claim['proposed']=doc['claim']['proposed']
+        need(claim['proposed'] in d.TRUTH,'invalid proposal')
         need(all(d.label(claim[k]) for k in ('claimant','respondent','law','remedy')) and
              claim['claimant']!=claim['respondent'],'invalid claim scope')
     if not rows:
         need(not doc['issues'],'cannot inject findings after join')
         return dict(status='NO_FINDINGS_MANUAL_REVIEW',legal_approval=False)
     result,proofs=d.evaluate(list(rows),doc['issues'],host['records'],claim)
+    pipeline.attach(c,scope,CONFIG,host,result,proofs)
     mandate(scope['protected'],doc['handling'],host['change_authority'],proofs,result['blockers'])
     # Check the order of the submitted written record, not a person's thoughts.
     proofs.append('example : Ordered '+' '.join(str([x['stage'] for x in stages].index(k)) for k in d.STAGES)+' := by decide')
@@ -378,6 +392,12 @@ def main():
     parser=argparse.ArgumentParser()
     sub=parser.add_subparsers(dest='op',required=True)
     sub.add_parser('demo')
+    for op in ('demo-all','analyze'):
+        p=sub.add_parser(op)
+        p.add_argument('--logic-only',action='store_true')
+        if op=='analyze':
+            p.add_argument('module',choices=pipeline.CHECKS)
+            p.add_argument('input',type=Path)
     for op in ['init','freeze','status','spec','dispatch','seal','join','pin','check','word','inspect','digest']:
         a=sub.add_parser(op)
         a.add_argument('case',type=d.token)
@@ -395,6 +415,10 @@ def main():
     a=parser.parse_args()
     if a.op=='demo':
         return d.demo()
+    if a.op=='demo-all':
+        return pipeline.demo(a.logic_only)
+    if a.op=='analyze':
+        return pipeline.run(a.module,read(a.input),a.logic_only)
     c=CASES/a.case
     need(not c.is_symlink(),'case path')
     if a.op=='init':
@@ -443,7 +467,7 @@ if __name__=='__main__':
         print(out if isinstance(out,str) else encode(out))
         if isinstance(out,dict) and (out.get('status') in ('REVIEW','NO_FINDINGS_MANUAL_REVIEW')
                                     or out.get('result')=='review' or
-                                    (out.get('certificate') and out['certificate']['status']!='verified')):
+                                    (out.get('certificate') and out['certificate']['status'] not in ('verified','skipped'))):
             sys.exit(1)
     except (OSError,ValueError,TypeError,KeyError,AttributeError,subprocess.SubprocessError) as e:
         print('Stopped: '+str(e),file=sys.stderr)
