@@ -1,0 +1,152 @@
+{
+  "scope": "Archive trial, publisher to museum, order 6, revision B",
+  "features": [
+    {
+      "id": "search",
+      "original": true,
+      "source": "Catalogue A, search",
+      "verified": true
+    },
+    {
+      "id": "maps",
+      "original": false,
+      "source": "Catalogue B, maps",
+      "verified": true
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "merged",
+      "when": {
+        "repackaged": true,
+        "inseparable": true,
+        "combinedOnly": false
+      },
+      "source": "Hypothesis merged",
+      "verified": true
+    },
+    {
+      "id": "joint",
+      "when": {
+        "repackaged": false,
+        "inseparable": false,
+        "combinedOnly": true
+      },
+      "source": "Hypothesis joint",
+      "verified": true
+    },
+    {
+      "id": "separable",
+      "when": {
+        "repackaged": true,
+        "inseparable": false,
+        "combinedOnly": false
+      },
+      "source": "Hypothesis separable",
+      "verified": true
+    }
+  ],
+  "rules": [
+    {
+      "id": "base",
+      "scope": "Archive trial, publisher to museum, order 6, revision B",
+      "kind": "grant",
+      "action": "use",
+      "features": [
+        "search"
+      ],
+      "when": {},
+      "operative": true,
+      "source": "Trial clause 1",
+      "verified": true
+    },
+    {
+      "id": "merge",
+      "scope": "Archive trial, publisher to museum, order 6, revision B",
+      "kind": "grant",
+      "action": "use",
+      "features": "all",
+      "when": {
+        "repackaged": true,
+        "inseparable": true
+      },
+      "operative": true,
+      "source": "Trial clause 2",
+      "verified": true
+    },
+    {
+      "id": "bundle",
+      "scope": "Archive trial, publisher to museum, order 6, revision B",
+      "kind": "grant",
+      "action": "use",
+      "features": "all",
+      "when": {
+        "combinedOnly": true
+      },
+      "operative": true,
+      "source": "Trial clause 3",
+      "verified": true
+    },
+    {
+      "id": "restricted",
+      "scope": "Archive trial, publisher to museum, order 6, revision B",
+      "kind": "limit",
+      "action": "use",
+      "features": "original",
+      "when": {},
+      "operative": true,
+      "source": "Trial clause 4",
+      "verified": true
+    },
+    {
+      "id": "noFee",
+      "scope": "Archive trial, publisher to museum, order 6, revision B",
+      "kind": "price",
+      "action": "use",
+      "features": "all",
+      "when": {},
+      "operative": true,
+      "source": "Trial clause 5",
+      "verified": true
+    }
+  ],
+  "overrides": [],
+  "required": [
+    {
+      "scenario": "merged",
+      "action": "use",
+      "feature": "search",
+      "status": "permitted"
+    },
+    {
+      "scenario": "merged",
+      "action": "use",
+      "feature": "maps",
+      "status": "excluded"
+    },
+    {
+      "scenario": "joint",
+      "action": "use",
+      "feature": "search",
+      "status": "permitted"
+    },
+    {
+      "scenario": "joint",
+      "action": "use",
+      "feature": "maps",
+      "status": "excluded"
+    },
+    {
+      "scenario": "separable",
+      "action": "use",
+      "feature": "search",
+      "status": "permitted"
+    },
+    {
+      "scenario": "separable",
+      "action": "use",
+      "feature": "maps",
+      "status": "excluded"
+    }
+  ]
+}

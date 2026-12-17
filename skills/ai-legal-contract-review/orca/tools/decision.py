@@ -119,9 +119,10 @@ def evaluate(required, decisions, register, claims=None):
 
 def certify(assertions, *, executable='lean'):
     """Private evidence and strings never enter the generated program."""
-    source=(ROOT/'verification/Decision.lean').read_text(encoding='utf-8')
+    from tools import lean_build
+    source=lean_build.source()
     data=source+'\nopen Docket\n'+'\n'.join(assertions)+'\n'
-    report={'sha256':sha(data.encode()),'assertions':len(assertions)}
+    report={'sha256':sha(data.encode()),'assertions':len(assertions),'loaded_modules':list(lean_build.MODULES)}
     if not shutil.which(executable):
         return dict(report,status='missing')
     with tempfile.TemporaryDirectory() as tmp:

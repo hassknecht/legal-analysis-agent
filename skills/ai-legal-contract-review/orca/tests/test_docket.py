@@ -30,9 +30,9 @@ class Docket(unittest.TestCase):
             (self.root / name).parent.mkdir(exist_ok=True)
             shutil.copyfile(KIT / name, self.root / name)
         shutil.copytree(KIT / "prompts", self.root / "prompts")
-        src = KIT if (KIT / "verification/Decision.lean").is_file() else KIT.parent
-        (self.root / "verification").mkdir()
-        shutil.copyfile(src / "verification/Decision.lean", self.root / "verification/Decision.lean")
+        shutil.copytree(KIT / "verification", self.root / "verification")
+        for tool in (KIT / "tools").glob("*.py"):
+            shutil.copyfile(tool,self.root / "tools" / tool.name)
         if (KIT / "lean-toolchain").exists():
             shutil.copyfile(KIT / "lean-toolchain", self.root / "lean-toolchain")
         self.case = "sample"

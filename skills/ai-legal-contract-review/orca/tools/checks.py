@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 
 URL = "https://github.com/hassknecht/legal-analysis-agent.git"
-REVISION = "ec3ce75e3941ac5ff011d7944395500b3f57dfcc"
+REVISION = "9538f849522563da314d348bec17bfb04bf0808b"
 SKILL = "ai-legal-contract-review"
 KIT = Path(__file__).resolve().parents[1]
 VENDOR = KIT / "vendor" / "legal-analysis-agent"
@@ -28,13 +28,13 @@ COMMANDS = {
 # Paths are relative to skills/ai-legal-contract-review at REVISION.
 # Only the read-only checks and their fixtures, guides and proof are needed.
 DIGESTS = {
-    "scripts/docx_review.py": "3b62d8334deeab64e8cb9b346d123dc30782190427c2076d8e97e9b17d2afd12",
+    "scripts/docx_review.py": "e00b7b5c22593758fd4fee73ce90eaffa94a211fa7dc6a0127ba07daf8a9ef50",
     "scripts/product_review.py": "7cd09e5d9e88261e1726499ba3045aa4a8572534a8d216a8bcabc75275273599",
     "scripts/product_scope.py": "f746f338dd8a8ac88d17a72801e00aa7286b45713c676fd7fe94af84bdfcb37e",
     "scripts/redline_review.py": "d2017093d5ad6fccb6c14f9e6abf0ff386d9d5c4bae2bcd8d5398f13544252a4",
     "scripts/review_gate.py": "e1422d08cca5f10b65a59aed1f5f7106c6eb6b90f8504f1ffe63b915675810f1",
     "scripts/text_checks.py": "a03e94b690b2ac3273506612975908b566261859654fd2637268fb2975b1e4ff",
-    "tests/test_docx_review.py": "9918e1f14a79bef61608101415d0261bcd67d7b30e7d3e8335ea4f1650df9e9f",
+    "tests/test_docx_review.py": "b4f69b36abda624e56fb05ed22422decd172b5e7a4dda7f10a8eddf3792e0d5b",
     "tests/test_product_review.py": "766de6c964a03ee22bcbbf6af60269feee928e7d65ee3575559da471516310e4",
     "tests/test_product_scope.py": "1d977bcbf49b0c9078d15246567f7cd265eb45ea4486d4e6ab9f1455031b516a",
     "tests/test_redline_review.py": "c90d9100aaf4df7cd7202b9c6ac135ab092a5f6837a34a76c7e739793c77313d",
@@ -242,7 +242,7 @@ def main(argv=None):
     actions = parser.add_subparsers(dest="action", required=True, title="命令")
     install = actions.add_parser("setup", help="离线安装固定版本，仅缺少随附目录且未指定来源时访问 GitHub")
     install.add_argument("--source", type=Path, metavar="PATH", help="指定本地仓库根目录，离线安装")
-    actions.add_parser("test", help="离线运行上游 68 项回归测试")
+    actions.add_parser("test", help="离线运行上游 70 项回归测试")
     actions.add_parser("demo", help="用虚构材料验证证据和 Word 修订检查")
     run = actions.add_parser("run", help="向指定检查脚本传递后续参数")
     run.add_argument("command", choices=COMMANDS)

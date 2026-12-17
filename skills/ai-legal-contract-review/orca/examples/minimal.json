@@ -1,0 +1,13 @@
+{
+  "reviewer": "review-session",
+  "source": "The print shop may keep proofs forever and print any number of copies. Fees remain fixed.",
+  "candidate": "The print shop may keep proofs for ten days and print two copies. Fees remain fixed.",
+  "edits": [
+    {"old": "forever", "new": "for ten days"},
+    {"old": "any number of", "new": "two"}
+  ],
+  "required": ["keep proofs for ten days", "print two copies"],
+  "forbidden": ["keep proofs forever", "print any number of copies"],
+  "preserve": ["Fees remain fixed."],
+  "alternatives": [[{"old": "forever", "new": "for ten days"}]]
+}

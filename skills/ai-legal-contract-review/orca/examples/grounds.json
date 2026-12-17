@@ -1,0 +1,117 @@
+{
+  "claimant": "市集社",
+  "respondent": "印坊",
+  "remedy": "交付首批封面",
+  "law": "虚构区甲",
+  "scope": "样书一号",
+  "version": "R1",
+  "act": "交付",
+  "date": "2026-05-08",
+  "reviewer": "host-reviewer",
+  "candidates": [
+    {
+      "basis_id": "order",
+      "basis_source": "虚构订单第4条",
+      "elements": [
+        {
+          "id": "trigger",
+          "phase": "arose",
+          "kind": "required",
+          "proposition": "首批校样已获确认",
+          "application": "yes"
+        },
+        {
+          "id": "released",
+          "phase": "survives",
+          "kind": "defeater",
+          "proposition": "交付义务已获明确免除",
+          "application": "no"
+        },
+        {
+          "id": "due",
+          "phase": "enforceable",
+          "kind": "required",
+          "proposition": "约定交付日已经届至",
+          "application": "yes"
+        }
+      ]
+    }
+  ],
+  "evidence": {
+    "subject": {
+      "claimant": "市集社",
+      "respondent": "印坊",
+      "remedy": "交付首批封面",
+      "law": "虚构区甲",
+      "scope": "样书一号",
+      "version": "R1",
+      "act": "交付",
+      "date": "2026-05-08"
+    },
+    "rules": {
+      "order": {
+        "claimant": "市集社",
+        "respondent": "印坊",
+        "remedy": "交付首批封面",
+        "law": "虚构区甲",
+        "scope": "样书一号",
+        "version": "R1",
+        "act": "交付",
+        "basis_source": "虚构订单第4条",
+        "reason": "签署文本适用于约定交付日及双方。",
+        "verified": true,
+        "from": "2026-01-01",
+        "until": null,
+        "elements": [
+          "trigger",
+          "released",
+          "due"
+        ]
+      }
+    },
+    "findings": [
+      {
+        "id": "trigger",
+        "phase": "arose",
+        "kind": "required",
+        "proposition": "首批校样已获确认",
+        "basis_id": "order",
+        "polarity": "yes",
+        "source": "虚构验收单第 1 项",
+        "reason": "相同订单号，签认在有效期内。",
+        "verified": true
+      },
+      {
+        "id": "released",
+        "phase": "survives",
+        "kind": "defeater",
+        "proposition": "交付义务已获明确免除",
+        "basis_id": "order",
+        "polarity": "no",
+        "source": "虚构双方确认函第 2 项",
+        "reason": "双方明确确认该义务仍存续。",
+        "verified": true
+      },
+      {
+        "id": "due",
+        "phase": "enforceable",
+        "kind": "required",
+        "proposition": "约定交付日已经届至",
+        "basis_id": "order",
+        "polarity": "yes",
+        "source": "虚构订单第 4 条",
+        "reason": "约定于 5 月 7 日交付。",
+        "verified": true
+      }
+    ]
+  },
+  "coverage": {
+    "candidates": [
+      "order"
+    ],
+    "reviewer": "host-reviewer",
+    "verified": true,
+    "locator": "虚构检索清单，第 1 项",
+    "reason": "本题仅判断指定订单项下的交付，不扩展至其他救济。"
+  }
+}

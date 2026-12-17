@@ -15,7 +15,7 @@ KIT = Path(__file__).resolve().parents[1]
 SKILL = "ai-legal-contract-review"
 VENDOR = Path("vendor/legal-analysis-agent")
 SOURCE = VENDOR / "skills" / SKILL
-REVISION = "ec3ce75e3941ac5ff011d7944395500b3f57dfcc"
+REVISION = "9538f849522563da314d348bec17bfb04bf0808b"
 
 
 class OfflineChecks(unittest.TestCase):
@@ -89,7 +89,7 @@ class OfflineChecks(unittest.TestCase):
         for extra in ("tests/test_untrusted.py", "scripts/json.py", "scripts/__init__.py"):
             (self.runtime / extra).write_text("raise RuntimeError('unexpected import')", encoding="utf-8")
         result = self.cli("test")
-        self.assertIn("Ran 68 tests", result.stderr)
+        self.assertIn("Ran 70 tests", result.stderr)
         self.assertIn("OK", result.stderr)
 
     def test_review_forwards_flags_relative_paths_and_exit_codes(self):

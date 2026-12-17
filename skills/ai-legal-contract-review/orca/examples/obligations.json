@@ -1,0 +1,123 @@
+{
+  "project": "Exhibition",
+  "version": "draft3",
+  "scope": "one supervised viewing room",
+  "supplier": "Archive",
+  "provider": "Gallery",
+  "customer": "School",
+  "end_user": "Student",
+  "decision": "activation",
+  "reviewer": "review-session",
+  "evidence": [
+    {
+      "project": "Exhibition",
+      "version": "draft3",
+      "scope": "one supervised viewing room",
+      "kind": "framework",
+      "value": "yes",
+      "verified": true,
+      "actor": "Gallery",
+      "recipient": "School",
+      "source": "Fictional records, item 1"
+    },
+    {
+      "project": "Exhibition",
+      "version": "draft3",
+      "scope": "one supervised viewing room",
+      "kind": "supply",
+      "value": "yes",
+      "verified": true,
+      "actor": "Archive",
+      "recipient": "Gallery",
+      "source": "Fictional records, item 2"
+    },
+    {
+      "project": "Exhibition",
+      "version": "draft3",
+      "scope": "one supervised viewing room",
+      "kind": "contract",
+      "value": "yes",
+      "verified": true,
+      "actor": "Gallery",
+      "recipient": "School",
+      "source": "Fictional records, item 3"
+    },
+    {
+      "project": "Exhibition",
+      "version": "draft3",
+      "scope": "one supervised viewing room",
+      "kind": "regulatory",
+      "value": "yes",
+      "verified": true,
+      "actor": "Gallery",
+      "recipient": "School",
+      "source": "Fictional records, item 4"
+    },
+    {
+      "project": "Exhibition",
+      "version": "draft3",
+      "scope": "one supervised viewing room",
+      "kind": "downstream",
+      "value": "yes",
+      "verified": true,
+      "actor": "School",
+      "recipient": "Student",
+      "source": "Fictional records, item 5"
+    },
+    {
+      "project": "Exhibition",
+      "version": "draft3",
+      "scope": "one supervised viewing room",
+      "kind": "authorization",
+      "value": "yes",
+      "verified": true,
+      "actor": "School",
+      "recipient": "Gallery",
+      "source": "Fictional records, item 6"
+    },
+    {
+      "project": "Exhibition",
+      "version": "draft3",
+      "scope": "one supervised viewing room",
+      "kind": "flow_down",
+      "value": "yes",
+      "verified": true,
+      "actor": "Gallery",
+      "recipient": "School",
+      "source": "Fictional records, item 7"
+    },
+    {
+      "project": "Exhibition",
+      "version": "draft3",
+      "scope": "one supervised viewing room",
+      "kind": "undertaking",
+      "value": "yes",
+      "verified": true,
+      "actor": "Archive",
+      "recipient": "Gallery",
+      "source": "Fictional records, item 8"
+    },
+    {
+      "project": "Exhibition",
+      "version": "draft3",
+      "scope": "one supervised viewing room",
+      "kind": "performance",
+      "value": "yes",
+      "verified": true,
+      "actor": "Archive",
+      "recipient": "Gallery",
+      "source": "Fictional records, item 9"
+    },
+    {
+      "project": "Exhibition",
+      "version": "draft3",
+      "scope": "one supervised viewing room",
+      "kind": "payment",
+      "value": "no",
+      "verified": true,
+      "actor": "Gallery",
+      "recipient": "Archive",
+      "source": "Fictional records, item 10"
+    }
+  ]
+}
