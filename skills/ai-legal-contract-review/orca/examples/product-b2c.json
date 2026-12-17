@@ -1,0 +1,22 @@
+{
+  "action": "launch",
+  "model": "B2C",
+  "territories": [
+    "EU"
+  ],
+  "roles": {
+    "provider": "Example Engine",
+    "seller": "Example Seller",
+    "operator": "Example Engine",
+    "consumer": "Example consumer"
+  },
+  "features": {
+    "personal_data": true,
+    "cross_border_access": false,
+    "downstream_access": false,
+    "generated_content": true,
+    "payments": true,
+    "sharing": true,
+    "minors": false
+  }
+}

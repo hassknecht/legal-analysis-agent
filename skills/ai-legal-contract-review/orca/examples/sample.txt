@@ -1,0 +1,1 @@
+For the pilot only, the license includes a replacement dashboard if the original dashboard is retired. This order does not include the separate forecasting module.

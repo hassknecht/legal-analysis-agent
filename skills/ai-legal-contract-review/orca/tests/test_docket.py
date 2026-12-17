@@ -1,0 +1,261 @@
+"""Exercise the CLI with fictional dossiers. Only a real Lean installation may pass."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+KIT = Path(__file__).resolve().parents[1]
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write(path, obj):
+    path.write_text(json.dumps(obj), encoding="utf-8")
+
+
+class Docket(unittest.TestCase):
+    def setUp(self):
+        work = TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name) / "test workspace"
+        self.root.mkdir()
+        for name in ("legal.py", "workflow.json", "examples/brief.md",
+                     "tools/decision.py", "tools/scan_text.py", "tools/orca_transport.py"):
+            (self.root / name).parent.mkdir(exist_ok=True)
+            shutil.copyfile(KIT / name, self.root / name)
+        shutil.copytree(KIT / "prompts", self.root / "prompts")
+        src = KIT if (KIT / "verification/Decision.lean").is_file() else KIT.parent
+        (self.root / "verification").mkdir()
+        shutil.copyfile(src / "verification/Decision.lean", self.root / "verification/Decision.lean")
+        if (KIT / "lean-toolchain").exists():
+            shutil.copyfile(KIT / "lean-toolchain", self.root / "lean-toolchain")
+        self.case = "sample"
+
+    @property
+    def c(self):
+        return self.root / "matters" / self.case
+
+    def cli(self, op, *args, code=0, use_lean=False):
+        # Keep the negative cases deterministic, even on a developer workstation.
+        env = os.environ.copy()
+        if not use_lean:
+            env["PATH"] = str(self.root / "empty")
+        p = subprocess.run([sys.executable, "-B", "-X", "utf8", "legal.py", op,
+                            self.case, *args], cwd=self.root, capture_output=True,
+                           encoding="utf-8", env=env, timeout=100)
+        self.assertEqual(p.returncode, code, (op, p.stdout, p.stderr))
+        if code == 2 or op == "spec":
+            return p.stdout + p.stderr
+        return json.loads(p.stdout)
+
+    def start(self, route="contract", *options):
+        self.cli("init", route, *options)
+        (self.c / "brief.md").write_text("Review the fictional transfer rule.")
+        (self.c / "inputs/term.txt").write_text("The old account is disabled on transfer.")
+
+    def report(self, role, *, reader=None, empty=False):
+        row = dict(question="Does a transfer grant another account?",
+                   source="term.txt, paragraph 1", effect="Possible additional account")
+        data = dict(snapshot=read(self.c / "control/state.json")["snapshot"],
+                    reader=reader or role + "-session", role=role, answer="Test finding",
+                    coverage="term.txt, paragraph 1", issues={} if empty else {"move": row})
+        write(self.c / ("reports/" + role + ".json"), data)
+
+    def prepare(self, route="contract", *options, empty=False):
+        self.start(route, *options)
+        self.cli("freeze")
+        for role, mode in (("reviewer", "host"), ("primary", "manual")):
+            self.report(role, empty=empty)
+            self.cli("seal", role, "--mode", mode)
+        self.cli("join")
+        self.res = self.c / "resolution.json"
+        self.evidence = self.c / "host/evidence.json"
+        self.opinion = read(self.res)
+        self.host = read(self.evidence)
+        self.host.update(owner="evidence-owner", full_text_checked=True,
+                         scope_checked=True, decisions_checked=True)
+        for row in self.opinion["stages"]:
+            row["text"] = "Test assessment of " + row["stage"]
+        self.opinion["conclusion"] = "positive"
+        for n, (key, issue) in enumerate(self.opinion["issues"].items()):
+            issue.update(state="refuted", reason="Prior account disabled.")
+            for fact in ("supported", "reviewed", "rebutted"):
+                ref = fact + str(n)
+                issue["proof"][fact] = ref
+                self.host["records"][ref] = dict(issue=key, fact=fact, verified=True,
+                    locator="term.txt, paragraph 1", reason="Only one account remains active.")
+        write(self.res, self.opinion)
+        write(self.evidence, self.host)
+
+    def test_packets_and_independent_sealing(self):
+        self.start()
+        info = self.cli("freeze")
+        self.assertIn(info["snapshot"], self.cli("spec", "primary"))
+        self.cli("dispatch", code=2)
+        self.report("reviewer", reader="same")
+        self.cli("seal", "reviewer", "--mode", "host")
+        self.cli("join", code=2)
+        self.report("primary", reader="same")
+        self.cli("seal", "primary", "--mode", "manual", code=2)
+        self.report("primary")
+        self.cli("seal", "primary", "--mode", "native", code=2)
+        self.cli("seal", "primary", "--mode", "manual")
+        self.report("reviewer", reader="replacement")
+        self.cli("join", code=2)
+
+    def test_quick_only_extracts(self):
+        self.start("quick")
+        self.assertFalse(self.cli("freeze")["legal_approval"])
+        self.cli("spec", "primary", code=2)
+        self.cli("check", code=2)
+
+    def test_input_change_requires_new_review(self):
+        self.start()
+        self.cli("freeze")
+        (self.c / "inputs/term.txt").write_text("Additional accounts are allowed.")
+        self.cli("status", code=2)
+
+    def test_primary_cannot_attest_and_bad_source_cannot_pass(self):
+        self.prepare()
+        write(self.evidence, dict(self.host, owner="primary-session"))
+        self.cli("pin", code=2)
+        first = next(iter(self.host["records"].values()))
+        first["verified"] = False
+        write(self.evidence, self.host)
+        self.cli("pin", code=2)
+        first["verified"] = True
+        write(self.evidence, self.host)
+        self.cli("pin")
+        first["locator"] = "changed"
+        write(self.evidence, self.host)
+        self.cli("check", code=2)
+
+    def test_foreign_evidence_and_skipped_stage(self):
+        self.prepare()
+        self.cli("pin")
+        issues = self.opinion["issues"]
+        a, b = list(issues)[:2]
+        issues[a]["proof"]["rebutted"] = issues[b]["proof"]["rebutted"]
+        write(self.res, self.opinion)
+        audit = self.cli("check", code=1)
+        self.assertFalse(audit["issues"][a]["established"])
+        self.assertIn("rebutted", audit["issues"][a]["missing"])
+        self.opinion["stages"].reverse()
+        write(self.res, self.opinion)
+        self.cli("check", code=2)
+
+    def test_previous_findings_survive_and_cannot_disappear(self):
+        self.prepare()
+        old = set(self.opinion["issues"])
+        self.assertTrue(any(k.startswith("reviewer_") for k in old))
+        self.case = "second"
+        self.prepare("contract", "--previous", "sample", "--retry")
+        self.assertTrue(old <= set(self.opinion["issues"]))
+        self.cli("pin")
+        key = sorted(old)[0]
+        del self.opinion["issues"][key]
+        write(self.res, self.opinion)
+        result = self.cli("check", code=1)
+        self.assertIn([key, "missing"], result["blockers"])
+        self.case = "third"
+        self.cli("init", "contract", "--previous", "second", "--retry", code=2)
+
+    def test_changed_draft_invalidates_review(self):
+        self.prepare("edit")
+        self.cli("pin", code=2)
+        candidate = self.c / "draft/candidate.txt"
+        candidate.write_text("Keep unchanged.")
+        self.host["minimality_checked"] = True
+        write(self.evidence, self.host)
+        self.cli("pin")
+        candidate.write_text("New clause.")
+        self.cli("check", code=2)
+
+    def test_text_repairs_and_price_concessions_are_not_enough(self):
+        self.prepare()
+        keys = list(self.opinion["issues"])
+        for n, (state, fact) in enumerate((("accepted", "businessOK"), ("fixed", "wordingFixed"))):
+            k = keys[n]
+            self.host["records"][fact] = dict(issue=k, fact=fact, verified=True,
+                locator="term.txt paragraph 1", reason="Verified only this limited change")
+            self.opinion["issues"][k]["state"] = state
+            self.opinion["issues"][k]["proof"][fact] = fact
+        write(self.evidence, self.host)
+        write(self.res, self.opinion)
+        self.cli("pin")
+        audit = self.cli("check", code=1)
+        self.assertIn("exactApproval", audit["issues"][keys[0]]["missing"])
+        self.assertIn("afterEffect", audit["issues"][keys[1]]["missing"])
+
+    def test_missing_compiler_is_not_success(self):
+        self.prepare()
+        self.cli("pin")
+        result = self.cli("check", code=1)
+        self.assertFalse(result["legal_approval"])
+        self.assertEqual(result["certificate"]["status"], "missing")
+        self.assertIn("no matching Lean certificate", result["blockers"])
+
+    @staticmethod
+    def ground(key, arose="yes", survives="yes", enforceable="yes"):
+        return dict(basis_id=key, basis_source="Fictional clause 1",
+                    application="Evidence reviewed", basis="yes", arose=arose,
+                    survives=survives, enforceable=enforceable)
+
+    def pin_claim(self):
+        self.host["claim"] = {k: v for k, v in self.opinion["claim"].items() if k != "proposed"}
+        write(self.evidence, self.host)
+        write(self.res, self.opinion)
+        self.cli("pin")
+
+    def test_alternative_grounds_and_real_certificate_when_available(self):
+        self.prepare("claim")
+        self.opinion["claim"].update(claimant="Ada", respondent="Ben", law="Fictionland",
+            remedy="payment", proposed="yes", paths=[self.ground("first", arose="no"),
+                                                     self.ground("other")])
+        self.pin_claim()
+        lean = bool(shutil.which("lean"))
+        r = self.cli("check", code=0 if lean else 1, use_lean=lean)
+        self.assertEqual(r["claim"], "yes")
+        self.assertFalse(r["legal_approval"])
+        if lean:
+            self.assertEqual(r["certificate"]["status"], "verified")
+            self.assertEqual(r["status"], "CHECKED_POSITIVE")
+
+    def test_claim_requires_independent_assessment_and_rejects_altered_facts(self):
+        self.prepare("claim")
+        self.cli("pin", code=2)
+        self.opinion["claim"].update(claimant="Ada", respondent="Ben", law="Fictionland",
+            remedy="payment", proposed="unknown", paths=[self.ground("one", survives="unknown")])
+        self.pin_claim()
+        self.opinion["claim"]["paths"][0]["survives"] = "yes"
+        self.opinion["claim"]["proposed"] = "yes"
+        write(self.res, self.opinion)
+        self.cli("check", code=2)
+
+    def test_cannot_strip_previous_pointer_before_freeze(self):
+        self.prepare()
+        self.case = "next"
+        self.start("contract", "--previous", "sample")
+        scope = self.c / "scope.json"
+        write(scope, dict(read(scope), prior={}, previous=None))
+        self.cli("freeze", code=2)
+
+    def test_unresolved_element_does_not_prove_absence(self):
+        self.prepare("claim")
+        self.opinion["claim"].update(claimant="Ada", respondent="Ben", law="Fictionland",
+            remedy="payment", proposed="no", paths=[self.ground("one", survives="unknown")])
+        self.opinion["conclusion"] = "negative"
+        self.pin_claim()
+        r = self.cli("check", code=1)
+        self.assertEqual(r["claim"], "unknown")
+        self.assertIn(["claim", "unknown or inconsistent", "unknown"], r["blockers"])
+
+
+if __name__ == "__main__":
+    unittest.main()

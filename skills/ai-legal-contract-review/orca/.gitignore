@@ -1,0 +1,7 @@
+.runtime/
+matters/
+memory/
+*.log
+__pycache__/
+.DS_Store
+.env*

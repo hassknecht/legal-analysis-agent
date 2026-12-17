@@ -1,0 +1,10 @@
+{
+  "original_sha256": "replace_with_sha256_of_original",
+  "drafter": "replace_with_real_drafter_id",
+  "scope": {
+    "p1": {
+      "goal": "仅限重大延迟触发通知义务",
+      "preserve": ["Supplier", "Buyer", "in writing", "5 days", "USD 80"]
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "project": "ExampleClaim", "version": "v1", "scope": "Batch 8 on the agreed delivery date",
+  "decision": "claim", "law": "Fictional territory", "basis_id": "Contract section 7", "remedy": "Payment of 60 units",
+  "parties": {"claimant":"Seller","respondent":"Buyer"},
+  "required_sources": {"order":"1"},
+  "sources": {"order":{"version":"1","status":"unverified","basis":"Example only. Inspect executed order."}},
+  "facts": []
+}
