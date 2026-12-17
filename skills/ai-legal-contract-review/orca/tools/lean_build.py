@@ -3,7 +3,8 @@ from pathlib import Path
 import tempfile,os,subprocess
 ROOT=Path(__file__).resolve().parents[1]
 MODULES=('Decision','LegalRelation','Applicability','Claim','Completeness',
-         'Permission','NormConflict','Counterexample','Obligation','MinimalEdit')
+         'Permission','NormConflict','Counterexample','Obligation','MinimalEdit',
+         'TaskCompleteness','EvidenceDependency','RevisionImpact','DecisionReadiness')
 
 def source():
     chunks=['import Init']
