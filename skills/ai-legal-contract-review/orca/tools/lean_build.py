@@ -13,6 +13,7 @@ def source():
     return '\n\n'.join(chunks)+'\n'
 
 if __name__=='__main__':
+    subprocess.run(["lean","--stdin"],input=source(),text=True,cwd=ROOT,check=True)
     with tempfile.TemporaryDirectory() as tmp:
         for name in MODULES:
             subprocess.run(['lean','-o',str(Path(tmp)/(name+'.olean')),name+'.lean'],

@@ -22,15 +22,15 @@ def resolveEvidence : Bool → Bool → Assessment
   | false, true => .no
   | false, false => .unknown
 
-def scoped (target source : Relation) (pro con : Bool) : Assessment :=
+def scopeEvidence (target source : Relation) (pro con : Bool) : Assessment :=
   if target = source then resolveEvidence pro con else .unknown
 
 theorem unrelatedEvidence (target source : Relation) (p n : Bool)
-    (h : target ≠ source) : scoped target source p n = .unknown := by
-  simp [scoped, h]
+    (h : target ≠ source) : scopeEvidence target source p n = .unknown := by
+  simp [scopeEvidence, h]
 
 theorem conflictingEvidence (r : Relation) :
-    scoped r r true true = .conflict := by
-  simp [scoped, resolveEvidence]
+    scopeEvidence r r true true = .conflict := by
+  simp [scopeEvidence, resolveEvidence]
 
 end Grounds
