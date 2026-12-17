@@ -207,6 +207,12 @@ def join(c,s,scope):
         if f['status']!='scanned':
             alerts[str(len(alerts))]=dict(source=path,question='核查原件和非正文结构',effect='原文仍需核对')
         for a in f['anchors']:
+            if scope['route'] in ('contract','edit','deal'):
+                for kind,quote in a.get('rights',{}).items():
+                    q={'onward_license':'谁可转许可给谁，覆盖什么范围及限制',
+                       'third_party_use':'第三方能否访问或使用，目的和数量受何限制',
+                       'public_content':'哪些内容可以公开，是否受权利来源或保密义务限制'}[kind]
+                    alerts[str(len(alerts))]=dict(source=path+' '+a['id'],question=q,effect=quote)
             if {'permission','inclusion','charges','exception'} <= set(a['topics']):
                 alerts[str(len(alerts))]=dict(source=path+' '+a['id'],
                     question='Review conditional entitlement separately from wording and price.',

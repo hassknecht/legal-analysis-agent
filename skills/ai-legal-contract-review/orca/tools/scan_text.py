@@ -23,6 +23,9 @@ DOCX_LIMIT = 64 * 1024 * 1024
 # A cue is an invitation to inspect the clause and its references. It does not
 # classify an obligation, establish assent, or recommend changing any text.
 TOPICS = {
+    "onward_license": r"\b(?:sub[- ]?licen[cs](?:e[sd]?|ing)|sub[- ]?licen[cs]able)\b|再许可|分许可|转授权|转许可",
+    "third_party_use": r"\b(?:provide|allow|permit|make available)\b[^.;]{0,100}\b(?:third[ -]part(?:y|ies)|contractors?|affiliates?)\b[^.;]{0,38}\b(?:access|use)\b|(?:向|允许|许可)[^。；]{0,25}(?:第三方|关联方|承包商)[^。；]{0,30}(?:使用|接入|访问)",
+    "public_content": r"\bpublicly (?:disclose|display|distribute|share|publish)\b[^.;]{0,38}\b(?:content|outputs?|materials?|works?)\b|公开(?:展示|披露|传播|发布)[^。；]{0,16}(?:内容|作品|成果|输出)",
     "permission": r"\b(?:grants?|granted|licen[cs](?:e[sd]?|ing)|sublicen[cs]\w*|authori[zs]\w+|permits?|permitted|permissions?|consents?|approvals?|entitled|may|rights?)\b|授权|许可|批准|同意|有权|转授|允许",
     "scope": r"\b(?:any|all|solely|only|entire|limitations?|restrictions?|unlimited|scope|worldwide|affiliates?|third[ -]part(?:y|ies)|successors?|replacements?|usage|quotas?|credits?)\b|范围|全部|所有|任何|仅限|仅供|不受限|不限|第三方|关联方|额度|用量|积分",
     "charges": r"\b(?:charges?|fees?|additional|free|pricing|prices?|costs?|overage|surcharges?|payable|payment|royalt(?:y|ies))\b|收费|费用|付费|免费|价款|另付|无偿|超额|成本",
@@ -79,7 +82,9 @@ def inspect_line(pid, text, result):
     hits = {topic: m.start() for topic, regex in TOPICS.items() if (m := regex.search(visible))}
     if hits:
         result["anchors"].append({"id": pid, "topics": list(hits), "offsets": hits,
-                                  "excerpt": excerpt(text, min(hits.values()))})
+                                  "excerpt": excerpt(text, min(hits.values())),
+                                  "rights": {k:excerpt(text,v) for k,v in hits.items() if
+                                             k in ("onward_license","third_party_use","public_content")}})
 
 
 def extract_docx(data, result):

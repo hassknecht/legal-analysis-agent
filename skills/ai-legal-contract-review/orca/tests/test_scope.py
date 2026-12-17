@@ -27,6 +27,30 @@ class Trigger(unittest.TestCase):
             self.assertEqual(next(iter(legal.read(c/'resolution.json')['issues'].values()))['state'],'unresolved')
 
 
+    def test_distinct_rights_without_pricing_or_edits(self):
+        with TemporaryDirectory() as t, patch.object(legal,'ROOT',Path(t)):
+            c=Path(t)/'case'
+            for sub in ['control','reports','host']:
+                (c/sub).mkdir(parents=True)
+            for role in legal.ROLES:
+                legal.save(c/'reports'/(role+'.json'),{'issues':{}})
+            f=c/'gallery.txt'
+            f.write_text('A gallery may sublicense to its affiliates, permit contractors to access the archive and publicly display the works.\nThe ticket costs ten dollars.')
+            legal.save(c/'control/scan.json',dict(files={'gallery':scan(f)}))
+            state={'snapshot':'a'*64,'sealed':{r:{} for r in legal.ROLES}}
+            legal.join(c,state,dict(prior={},required={},protected={},route='contract'))
+            matters=legal.read(c/'control/union.json')
+            self.assertEqual(len({row['question'] for row in matters.values()}),3)
+            self.assertTrue(all(r['source']=='gallery L1' for r in matters.values()))
+
+    def test_chinese_negative_permission_needs_human_interpretation(self):
+        with TemporaryDirectory() as t:
+            f=Path(t)/'terms.txt'
+            f.write_text('不得转许可，不能允许第三方访问，也不得公开展示作品。')
+            r=scan(f)['anchors'][0]
+            self.assertEqual(set(r['rights']),{'onward_license','third_party_use','public_content'})
+
+
 class Mandate(unittest.TestCase):
     def test_report_and_rewrite_have_different_authority(self):
         row={'time':'weekly reconciliation'}
