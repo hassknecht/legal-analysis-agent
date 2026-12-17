@@ -186,6 +186,64 @@ def _project(parts, old_ids):
     return _Paragraph("".join(baseline), "".join(accepted), old, removed, inserted)
 
 
+def _check_fixed_layout(body):
+    """Keep exact table order, current widths and any no-op grid history.
+
+    Only a duplicate of the current grid may be accepted automatically.
+    Normalize these narrow cases in memory, after verification. The normal
+    unsupported-content checks still run on every other node.
+    """
+    grids, histories, breaks = [], [], []
+    def widths(grid):
+        if (grid.tag != _W+"tblGrid" or grid.attrib or not len(grid)
+                or (grid.text or "").strip() or (grid.tail or "").strip()):
+            raise _Issue("unsupported_docx")
+        for col in grid:
+            if (col.tag != _W+"gridCol" or set(col.attrib) != {_W+"w"} or len(col)
+                    or not re.fullmatch(r"[0-9]{1,10}", col.get(_W+"w", ""))
+                    or (col.text or "").strip() or (col.tail or "").strip()):
+                raise _Issue("unsupported_docx")
+        return tuple(col.get(_W+"w") for col in grid)
+
+    for table in body.iter(_W+"tbl"):
+        nodes = table.findall(_W+"tblGrid")
+        if len(nodes) > 1:
+            raise _Issue("unsupported_docx")
+        history = None
+        if nodes:
+            grid = nodes[0]
+            changes = grid.findall(_W+"tblGridChange")
+            if changes:
+                change = changes[0]
+                if (len(changes) != 1 or grid[-1] is not change or len(change) != 1
+                        or set(change.attrib) != {_W+"id"}
+                        or not re.fullmatch(r"[0-9]{1,10}", change.get(_W+"id", ""))
+                        or (change.text or "").strip() or (change.tail or "").strip()):
+                    raise _Issue("unsupported_docx")
+                grid.remove(change)
+                if widths(change[0]) != widths(grid):
+                    raise _Issue("unsupported_docx")
+                history = change.get(_W+"id")
+            grids.append(widths(grid))
+        else:
+            grids.append(None)
+        histories.append(history)
+
+    # A page break is acceptable only in an otherwise empty paragraph and
+    # only if that same physical paragraph retains it in all three copies.
+    for n, para in enumerate(body.iter(_W+"p"), 1):
+        runs = [e for e in para if e.tag != _W+"pPr"]
+        if runs and all(r.tag == _W+"r" for r in runs):
+            parts = [e for r in runs for e in r if e.tag != _W+"rPr"]
+            if (len(parts) == 1 and parts[0].tag == _W+"br"
+                    and parts[0].attrib == {_W+"type":"page"}
+                    and not len(parts[0]) and not (parts[0].text or "").strip()
+                    and not (parts[0].tail or "").strip()):
+                breaks.append(n)
+                next(r for r in runs if parts[0] in r).remove(parts[0])
+    return grids, histories, breaks
+
+
 def _read(path, role, old_ids=None):
     paragraphs, shape, seen = [], [], set()
 
@@ -204,12 +262,14 @@ def _read(path, role, old_ids=None):
                 shape.append("/" + tag)
 
     try:
-        visit("body", _body(path))
+        body = _body(path)
+        fixed = _check_fixed_layout(body)
+        visit("body", body)
         if not paragraphs:
             raise _Issue("unsupported_docx")
     except _Issue as exc:
         raise _Issue(exc.code, exc.locator or role) from exc
-    return paragraphs, shape, seen
+    return paragraphs, shape, seen, fixed
 
 
 def inspect_docx(original, revised, clean=None) -> dict:
@@ -222,9 +282,9 @@ def inspect_docx(original, revised, clean=None) -> dict:
     """
     rows, flags = [], []
     try:
-        source, shape, ids = _read(original, "original")
-        draft, layout, _ = _read(revised, "revised", ids)
-        if shape != layout:
+        source, shape, ids, fixed = _read(original, "original")
+        draft, layout, _, copied = _read(revised, "revised", ids)
+        if shape != layout or copied != fixed:
             raise _Issue("structure_mismatch", "revised")
         for n, (a, b) in enumerate(zip(source, draft), 1):
             pid = f"p{n}"
@@ -238,8 +298,9 @@ def inspect_docx(original, revised, clean=None) -> dict:
                 rows.append(dict(id=pid, before=a.accepted, after=b.accepted,
                                  removed=b.removed, inserted=b.inserted))
         if clean is not None:
-            final, layout, _ = _read(clean, "clean")
-            if shape != layout:
+            final, layout, _, copied = _read(clean, "clean")
+            accepted = (fixed[0], [None] * len(fixed[1]), fixed[2])
+            if shape != layout or copied != accepted:
                 raise _Issue("structure_mismatch", "clean")
             for n, (b, c) in enumerate(zip(draft, final), 1):
                 if c.old:

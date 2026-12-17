@@ -142,3 +142,35 @@ class DocxReview(unittest.TestCase):
         self.assertEqual(inspect_docx(source, deep)["flags"][0]["code"], "docx_limit")
         with patch.object(docx_review, "_MAX_XML", 32):
             self.assertEqual(inspect_docx(source, source)["flags"], [{"code": "docx_limit", "id": "original"}])
+
+    def test_unchanged_grid_history_requires_exact_identity(self):
+        def grid(a="700", b="700", number="2"):
+            old = (f'<w:tblGridChange w:id="{number}"><w:tblGrid>'
+                   f'<w:gridCol w:w="{b}"/></w:tblGrid></w:tblGridChange>') if b else ""
+            return f'<w:tblGrid><w:gridCol w:w="{a}"/>{old}</w:tblGrid>'
+        def sample(g):
+            return self.doc(cell(run("Entry")).replace("<w:tbl>","<w:tbl>"+g))
+        old = sample(grid())
+        accepted = sample(grid(b=None))
+        self.assertEqual(inspect_docx(old,old,accepted)["flags"],[])
+        for draft in (sample(grid(number="4")), accepted, sample(grid("701","701")),
+                      sample(grid("700","701")),sample(grid()+grid())):
+            self.assertTrue(inspect_docx(old,draft)["flags"])
+        for clean in (old, sample(grid("701",None))):
+            self.assertTrue(inspect_docx(old,old,clean)["flags"])
+        bad = sample(grid().replace('w:w="700"/>','w:w="700"><w:ins/></w:gridCol>'))
+        self.assertTrue(inspect_docx(bad,bad)["flags"])
+
+    def test_standalone_page_break_retained_in_place_only(self):
+        br = '<w:r><w:br w:type="page"/></w:r><w:r><w:rPr/></w:r>'
+        other = paragraph(run("Page two"))
+        original = self.doc(paragraph(br)+other)
+        self.assertEqual(inspect_docx(original,original,original)["flags"],[])
+        moved = self.doc(other+paragraph(br))
+        missing = self.doc(paragraph("")+other)
+        for bad in [moved, missing]:
+            self.assertTrue(inspect_docx(original,bad)["flags"])
+            self.assertTrue(inspect_docx(original,original,bad)["flags"])
+        for text in (run("Start")+br, br+'<w:r><w:fldChar/></w:r>'):
+            bad = self.doc(paragraph(text))
+            self.assertEqual(inspect_docx(bad,bad)["flags"][0]["code"],"unsupported_docx")

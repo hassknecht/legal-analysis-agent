@@ -24,7 +24,8 @@ theorem unequalManifestBlocksDenial (xs ys : List Nat) (b : Bool) (h : xs ≠ ys
 
 theorem independentSufficientGround (xs : List Docket.Truth) (b : Bool) :
     conclude (alternatives (.yes :: xs)) b = .yes := by
-  cases b <;> rfl
+  change conclude (Docket.eitherPath .yes (alternatives xs)) b = .yes
+  cases alternatives xs <;> cases b <;> rfl
 
 example : conclude (alternatives [.no]) (covered [1,2] [1] true) = .unknown := by decide
 example : conclude (alternatives [.no,.no]) (covered [1,2] [1,2] true) = .no := by decide
