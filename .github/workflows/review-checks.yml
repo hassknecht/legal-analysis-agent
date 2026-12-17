@@ -27,5 +27,6 @@ jobs:
           python3 -B -m unittest discover -s tests
           if [ -f orca/legal.py ]; then
             cd orca
+            python3 -B tools/lean_build.py
             python3 -B -m unittest discover -s tests
           fi
