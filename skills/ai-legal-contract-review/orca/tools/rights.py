@@ -4,7 +4,7 @@ import re
 from tools.decision import label, need, token
 
 _ACTIONS = ("access", "use", "sublicense")
-_KINDS = ("grant", "limit", "price")
+_KINDS = ("grant", "limit", "forbid", "price")
 
 # This optional triage cue is deliberately independent of the formal evaluator.
 # The raw paragraph is not converted into a rule or trusted as evidence.
@@ -67,6 +67,43 @@ def inspect_text(text):
     return [dict(question="逐项核对整体授权与限定语是否指向同一行为和对象。访问权是否被解释为使用权？",
                  effect="范围用语 " + "、".join(text[x:y] for x,y in cues[:5]) +
                         "。限制用语 " + narrow[0] + "。请核对条件和适用顺序，暂不认定矛盾。")]
+
+
+# A prohibition can stand alone, so its presence is a reason to examine
+# permissions, not a finding of contradictory language in a proposed edit.
+# Require a licensing object for ordinary verbs such as "use" and "access".
+_ZH_OBJECT = (
+    r"(?:服务(?!费|款)|功能|模块|软件|系统|平台|工具|组件|产品|接口|API|源代码|"
+    r"模型|素材库|素材|数据库|数据集|数据|资源|内容|作品|地图|商标|标识|图片库)")
+_ZH_TARGET = r"[^，。；！？,;.!?\n]{0,20}?" + _ZH_OBJECT
+_ZH_PROHIBITION = re.compile(
+    r"(?:不得|禁止|严禁|不可|不允许|无权)\s*"
+    r"(?:(?:擅自|自行|单独|继续|直接或间接|以任何方式|在[^，。；\n]{1,12}?[前后内外中])\s*)?"
+    r"(?:(?:使用|访问|接入|调用)" + _ZH_TARGET +
+    r"|(?:将|把)" + _ZH_TARGET + r"(?:用于|用作)"
+    r"|(?:(?:将|把|向|对)[^，。；！？,;.!?\n]{1,24}?)?(?:转许可|再许可|分许可|转授权))", re.I)
+_EN_OBJECT = (
+    r"(?:services?(?!\s+fees?\b)|features?|functions?|tools?|modules?|products?|platforms?|"
+    r"software|systems?|components?|models?|APIs?|source code|assets?|materials?|librar(?:y|ies)|"
+    r"data(?:bases?|sets?)?|resources?|content|works?|maps?|trademarks?|logos?)\b")
+_EN_TARGET = r"(?:[\w’'-]+\s+){0,5}" + _EN_OBJECT
+_EN_PROHIBITION = re.compile(
+    r"\b(?:(?:(?:shall|must|may|can|do)\s+not|cannot|not\s+(?:permitted|allowed|authori[sz]ed)\s+to|"
+    r"(?:is|are)\s+(?:prohibited|forbidden)\s+from|no)\s+"
+    r"(?:(?:directly|indirectly|separately|independently)\s+)?"
+    r"(?:sub-?licen[cs](?:e|es|ing)\b|(?:use|using|access(?:ing)?)\s+" + _EN_TARGET + r")"
+    r"|(?:sub-?licen[cs]ing|(?:use\s+of|access\s+to)\s+" + _EN_TARGET +
+    r")\s+is\s+(?:prohibited|forbidden|not\s+permitted)\b"
+    r"|" + _EN_OBJECT + r"\s+(?:shall|must|may)\s+not\s+be\s+(?:used|accessed|sub-?licen[cs]ed)\b)", re.I)
+
+
+def inspect_prohibition(text):
+    """Return one review prompt per paragraph, never an inferred rule."""
+    match = _ZH_PROHIBITION.search(text) or _EN_PROHIBITION.search(text)
+    if not match:
+        return []
+    return [dict(question="禁止条款针对哪些对象及行为？请分别核对访问、使用和转许可的条件与例外。",
+                 effect="请核对原文“" + match[0][:120] + "”及相关授权条款。仅凭此处用语不认定冲突。")]
 
 
 def _flag(row, field):
@@ -193,7 +230,10 @@ def evaluate(data):
                 if not f["verified"]:
                     continue
                 gs=[k for k,r in live.items() if r["kind"]=="grant" and included(r,f)]
-                ls=[k for k,r in live.items() if r["kind"]=="limit" and not included(r,f)]
+                # Keep all exclusion IDs in source order, as in Rights.inspectFeature.
+                ls=[k for k,r in live.items()
+                    if (r["kind"]=="limit" and not included(r,f))
+                    or (r["kind"]=="forbid" and included(r,f))]
                 state=("conflict" if ls else "permitted") if gs else ("excluded" if ls else "unknown")
                 row=dict(scenario=sid,action=action,feature=fid,grants=gs,limits=ls,status=state)
                 outcomes.append(row)

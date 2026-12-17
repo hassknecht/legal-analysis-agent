@@ -43,6 +43,11 @@ def checked(row):
 
 
 def evaluate(data):
+    """Return the final claim and its proof obligations, including coverage.
+
+    The examined alternatives alone can support a positive claim. A negative
+    claim also requires a verified inventory matching those alternatives.
+    """
     fields(data, (*CONTEXT, 'reviewer', 'candidates', 'evidence', 'coverage'))
     labels(data, (*CONTEXT, 'reviewer'))
     need(data['claimant'] != data['respondent'], 'same party on both sides')
@@ -168,14 +173,17 @@ def evaluate(data):
     need(len(set(expected)) == len(expected), 'duplicate coverage item')
     examined = sorted(details)
     complete = attested and expected == examined
-    raw = 'yes' if 'yes' in outcomes else 'unknown' if 'unknown' in outcomes else 'no'
-    final = 'unknown' if raw == 'no' and not complete else raw
-    if final == 'unknown':
-        blockers.append('incomplete candidate coverage' if raw == 'no' else 'indeterminate claim')
+    examined_result = 'yes' if 'yes' in outcomes else 'unknown' if 'unknown' in outcomes else 'no'
+    final = examined_result
+    if examined_result == 'no' and not complete:
+        final = 'unknown'
+        blockers.append('incomplete candidate coverage')
+    elif examined_result == 'unknown':
+        blockers.append('indeterminate claim')
     keys = {k: str(i) for i, k in enumerate(sorted(set(expected) | set(examined)), 1)}
     manifest = (f'(Grounds.covered {seq(keys[k] for k in expected)} '
                 f'{seq(keys[k] for k in examined)} {str(attested).lower()})')
     lines.append(f'example : {manifest} = {str(complete).lower()} := by decide')
     assertion(f'Grounds.conclude (Grounds.alternatives {seq(formulas)}) {manifest}', final)
     return dict(result=final, blockers=blockers, paths=paths, issues=details,
-                coverage=complete, examined_result=raw), lines
+                coverage=complete, examined_result=examined_result), lines

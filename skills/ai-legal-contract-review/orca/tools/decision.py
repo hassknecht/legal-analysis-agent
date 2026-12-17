@@ -51,6 +51,7 @@ def token(x):
 
 
 def evaluate_paths(paths):
+    """Evaluate individual alternatives for examples, without a coverage review."""
     need(isinstance(paths,list) and paths, 'missing basis')
     seen=set()
     states=[]
@@ -74,7 +75,7 @@ def matching_ref(ref, register, fact, key):
                 row.get('verified') is True and label(row.get('locator')) and label(row.get('reason')))
 
 
-def evaluate(required, decisions, register, claims=None):
+def evaluate(required, decisions, register):
     """Host supplies issue scoped evidence from a separate register, including contrary findings."""
     need(isinstance(required,list) and required and len(set(required))==len(required),'missing or duplicate docket')
     need(isinstance(decisions,dict) and isinstance(register,dict),'expected objects')
@@ -108,13 +109,14 @@ def evaluate(required, decisions, register, claims=None):
         findings[key]=dict(state=status,established=ok and not bad,missing=missing)
         values=[str(index[key]),'.'+status]+[str(flags[k]).lower() for k in FLAGS]
         assertions.append('example : '+('' if ok else '¬ ')+'Resolved ⟨'+','.join(values)+'⟩ := by decide')
-    result=None
-    if claims is not None:
-        result,expr=evaluate_paths(claims['paths'])
-        assertions.append('example : '+expr+' = .'+result+' := by decide')
-        if result=='unknown' or claims['proposed']!=result:
-            blocked.append(['claim','unknown or inconsistent',result])
-    return dict(issues=findings,claim=result,blockers=blocked),assertions
+    return dict(issues=findings,claim=None,blockers=blocked),assertions
+
+
+def compare_claim(proposed, final, blockers):
+    """Compare the proposal with the coverage-aware result supplied by grounds."""
+    need(proposed in TRUTH and final in TRUTH, 'invalid claim result')
+    if proposed != final:
+        blockers.append(['claim', 'unknown or inconsistent', final])
 
 
 def certify(assertions, *, executable='lean'):

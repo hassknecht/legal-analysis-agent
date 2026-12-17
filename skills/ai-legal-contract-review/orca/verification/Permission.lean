@@ -1,8 +1,9 @@
 import Init
 
 /- A reviewed scope binds the same transaction, time, parties and purpose.
-   All identifiers are local natural numbers. A limit excludes uses outside
-   its set; it does not grant any use within that set. -/
+   All identifiers are local natural numbers. A limit excludes actions
+   outside its set. A prohibition excludes actions inside its set.
+   Neither supplies an affirmative grant. -/
 namespace Rights
 
 inductive Action where
@@ -10,7 +11,7 @@ inductive Action where
   deriving DecidableEq
 
 inductive Kind where
-  | grant | limit | price
+  | grant | limit | forbid | price
   deriving DecidableEq
 
 inductive Reach where
@@ -47,7 +48,29 @@ def permits (s : Situation) (a : Action) (f : Feature) (r : Rule) : Bool :=
   decide (r.kind = .grant) && applies s a r && covers f r.reach
 
 def excludes (s : Situation) (a : Action) (f : Feature) (r : Rule) : Bool :=
-  decide (r.kind = .limit) && applies s a r && !(covers f r.reach)
+  applies s a r && (match r.kind with
+    | .limit => !(covers f r.reach)
+    | .forbid => covers f r.reach
+    | .grant | .price => false)
+
+theorem forbidCannotGrant (s : Situation) (a : Action) (f : Feature)
+    (r : Rule) (k : r.kind = .forbid) : permits s a f r = false := by
+  simp [permits, k]
+
+theorem forbidExcludesExactlyItsReach (s : Situation) (a : Action) (f : Feature)
+    (r : Rule) (h : applies s a r = true) (k : r.kind = .forbid) :
+    excludes s a f r = covers f r.reach := by
+  simp [excludes, h, k]
+
+theorem differentActionCannotExclude (s : Situation) (a : Action) (f : Feature)
+    (r : Rule) (h : a ≠ r.action) : excludes s a f r = false := by
+  simp [excludes, applies, h]
+
+example : excludes ⟨1, []⟩ .use ⟨2, false⟩
+    ⟨1, 1, .forbid, .use, .named [2], [], true, true⟩ = true := by decide
+
+example : excludes ⟨1, []⟩ .use ⟨1, true⟩
+    ⟨1, 1, .forbid, .use, .named [2], [], true, true⟩ = false := by decide
 
 theorem priceCannotGrant (s : Situation) (a : Action) (f : Feature)
     (r : Rule) (h : r.kind = .price) : permits s a f r = false := by

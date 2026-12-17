@@ -114,5 +114,118 @@ class Licence(unittest.TestCase):
         self.assertFalse(rights.inspect_text('Access is limited to original functions.'))
 
 
+class Prohibitions(unittest.TestCase):
+    def setUp(self):
+        self.case = json.loads((Path(__file__).resolve().parents[1]/'examples/rights.json').read_text())
+        self.case['scenarios'] = self.case['scenarios'][:1]
+        self.ban = dict(id='ban', kind='forbid', action='use', features=['maps'],
+                        scope=self.case['scope'], when={}, operative=True,
+                        source='Fictional map restriction', verified=True)
+        self.case['rules'] = [self.ban]
+        self.case['required'] = [dict(scenario='merged', action='use',
+                                      feature='maps', status='excluded')]
+
+    def evaluate(self):
+        report, lines = rights.evaluate(self.case)
+        states = {(r['scenario'], r['action'], r['feature']): r['status']
+                  for r in report['outcomes']}
+        return report, states, lines
+
+    def test_prohibition_and_limit_have_opposite_reach(self):
+        report, states, lines = self.evaluate()
+        self.assertEqual(report['status'], 'checked')
+        self.assertEqual(states['merged', 'use', 'maps'], 'excluded')
+        self.assertEqual(states['merged', 'use', 'search'], 'unknown')
+        self.assertEqual(states['merged', 'access', 'maps'], 'unknown')
+        self.assertEqual(states['merged', 'sublicense', 'maps'], 'unknown')
+        self.assertIn('.forbid,.use,.named [2]', lines[0])
+        self.assertNotIn(self.ban['source'], ''.join(lines))
+        self.ban['kind'] = 'limit'
+        report, states, _ = self.evaluate()
+        self.assertEqual(states['merged', 'use', 'maps'], 'unknown')
+        self.assertEqual(states['merged', 'use', 'search'], 'excluded')
+        self.assertEqual(report['status'], 'review')
+
+    def test_blanket_sublicense_ban_leaves_use_and_access_distinct(self):
+        self.ban.update(action='sublicense', features='all')
+        self.case['rules'].append(dict(self.ban, id='base', kind='grant', action='use',
+                                       source='Fictional use grant'))
+        self.case['required'][0]['action'] = 'sublicense'
+        report, states, _ = self.evaluate()
+        self.assertEqual(report['blockers'], [])
+        for feature in ('maps', 'search'):
+            self.assertEqual(states['merged', 'sublicense', feature], 'excluded')
+            self.assertEqual(states['merged', 'use', feature], 'permitted')
+            self.assertEqual(states['merged', 'access', feature], 'unknown')
+
+    def test_conflict_retains_each_exclusion_and_requires_authority(self):
+        self.case['rules'].extend([
+            dict(self.ban, id='base', kind='grant', source='Fictional map licence'),
+            dict(self.ban, id='scope', kind='limit', features='original', source='Scope clause')])
+        report, states, lines = self.evaluate()
+        self.assertEqual(states['merged', 'use', 'maps'], 'conflict')
+        witness, = report['witnesses']
+        self.assertEqual((witness['grants'], witness['limits']), (['base'], ['ban', 'scope']))
+        self.assertEqual(witness['sources']['ban'], self.ban['source'])
+        self.assertIn('⟨[2],[1,3],.conflict⟩', ''.join(lines))
+        edge = dict(winner='ban', loser='base', scope=self.case['scope'], authorized=False,
+                    verified=True, source='Fictional replacement')
+        self.case['overrides'] = [edge]
+        self.assertEqual(self.evaluate()[1]['merged', 'use', 'maps'], 'conflict')
+        edge['authorized'] = True
+        resolved, states, verified = self.evaluate()
+        self.assertEqual(states['merged', 'use', 'maps'], 'excluded')
+        self.assertEqual(resolved['blockers'], [])
+        if shutil.which('lean'):
+            cert = decision.certify(lines + verified)
+            self.assertEqual(cert['status'], 'verified', cert)
+
+    def test_exclusive_conditions_and_missing_facts(self):
+        self.ban['when'] = {'combinedOnly': False}
+        self.case['rules'].append(dict(self.ban, id='jointUse', kind='grant',
+                                       when={'combinedOnly': True}, source='Combined offer'))
+        self.case['scenarios'].append(dict(id='joint', when={'combinedOnly': True},
+                                           source='Fictional joint offer', verified=True))
+        self.case['required'].append(dict(scenario='joint', action='use',
+                                          feature='maps', status='permitted'))
+        report, states, _ = self.evaluate()
+        self.assertFalse(report['witnesses'])
+        self.assertFalse(report['blockers'])
+        self.assertEqual(states['merged', 'use', 'maps'], 'excluded')
+        self.assertEqual(states['joint', 'use', 'maps'], 'permitted')
+        self.case['scenarios'][0]['when'].pop('combinedOnly')
+        report, states, _ = self.evaluate()
+        self.assertIn(['merged', 'conditions not established', ['combinedOnly']], report['blockers'])
+        self.assertNotIn(('merged', 'use', 'maps'), states)
+
+    def test_unverified_and_inoperative_prohibitions_do_not_exclude(self):
+        for field in ('verified', 'operative'):
+            with self.subTest(field=field):
+                self.case['rules'] = [dict(self.ban, **{field: False})]
+                report, states, _ = self.evaluate()
+                self.assertEqual(states['merged', 'use', 'maps'], 'unknown')
+                self.assertEqual(report['status'], 'review')
+
+    def test_prohibition_cues_are_separate_from_tensions(self):
+        for text in ('未经许可，不得使用某项服务。', '不得使用素材库。', '严禁访问地图模块。',
+                     '不得将素材库转许可给第三方。', '不得转许可。', '禁止将本服务用于模型训练。',
+                     'Licensee shall not use maps.', 'The user must not access the asset library.',
+                     'The licensee may not sub-license.', 'No sublicensing.',
+                     'Use of the software is prohibited.', 'The API may not be accessed.'):
+            with self.subTest(text=text):
+                cue, = rights.inspect_prohibition(text)
+                self.assertEqual(set(cue), {'question', 'effect'})
+                self.assertTrue(all(isinstance(v, str) and v for v in cue.values()))
+                self.assertFalse(rights.inspect_text(text))
+
+    def test_unrelated_prohibitions_do_not_trigger_licence_review(self):
+        for text in ('不得拖延付款。', '不得转让本合同。', '禁止使用明火。', '不得使用现金支付服务费。',
+                     '不得阻止客户使用该服务。', '允许使用素材库。', '乙方不得退货。另可使用服务。',
+                     'Buyer shall not use cash.', 'No late payments.', 'Do not block access to the service.',
+                     'Supplier must not suspend the services.', 'Licensee may use all features.'):
+            with self.subTest(text=text):
+                self.assertEqual(rights.inspect_prohibition(text), [])
+
+
 if __name__=='__main__':
     unittest.main()

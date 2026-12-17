@@ -13,7 +13,7 @@ def required(config,scope,scans):
     need(not extra or route!='quick','quick only extracts')
     need('minimal' not in extra or route=='edit','minimal requires edit')
     checks=set(config['checks'][route]) | set(extra)
-    if route in config['automatic']['rights'] and any(f.get('tensions') for f in scans['files'].values()):
+    if route in config['automatic']['rights'] and any(f.get('tensions') or f.get('prohibitions') for f in scans['files'].values()):
         checks.add('rights')
     if 'rights' in checks and route=='edit':
         checks.add('prior_rights')

@@ -1,5 +1,29 @@
-"""Single-paragraph literal withdrawal checks against independently pinned terms."""
+"""Single-paragraph checks against independently specified terms and local structure."""
+import re
+
 from tools.decision import label, need, sha
+
+
+# These are lexical boundaries, not conversions. A complete value still has to
+# match literally, including grouping, sign, denomination and unit.
+_CURRENCY = (r'(?:人民币|新台币|港币|美元|美金|欧元|英镑|日元|港元|澳元|加元|韩元|'
+             r'US\$|HK\$|CA\$|A\$|CN¥|[$¥￥€£₩₹]|USD|RMB|CNY|HKD|EUR|GBP|JPY|AUD|CAD|SGD)')
+_DIGITS = r'[\d零〇一二两三四五六七八九十百千万亿兆壹贰叁肆伍陆柒捌玖拾佰仟萬億]'
+_UNIT = (rf'(?:{_CURRENCY}|[%％‰‱]|个百分点|基点|元整|元|圆|角|分钟|分|个?(?:工作日|自然日)|'
+         r'日|天|周|个月|月|年|小时|秒|次|笔|份|件|倍|个|'
+         r'(?:percent(?:age points?)?|bps|days?|weeks?|months?|years?|hours?|'
+         r'calendar days?|business days?|dollars?|million|billion|thousand)(?![a-z]))')
+_VALUE = re.compile(
+    rf'(?:(?:{_CURRENCY}|[-−－+＋负]|百分之|千分之|万分之)\s*){{0,3}}'
+    rf'(?:[.．]\d+|{_DIGITS}+(?:[.,，．点٫٬’\x27]{_DIGITS}+|[ \u00a0\u202f]\d{{3}}(?!\d))*)'
+    rf'(?:[eE][-+]?\d+)?(?:\s*{_UNIT})?(?:\s*{_CURRENCY})?'
+    rf'(?:\s*(?:[/／]|每|per\s+)\s*{_UNIT})?', re.I)
+_NEGATIVE = re.compile(
+    r'(?:(?:不|未|无|非|勿|莫|免|禁止|严禁|拒绝|禁止其)'
+    r'(?:应当|应|须|需|需要|得|能|可|可以|享有|有权|权|负有|负|必|再|予|于|允许|同意|'
+    r'承担|擅自|自行|直接|间接|另行|单独|继续|要求|义务|有|被){0,3}|'
+    r'(?<![a-z])(?:not|no|never|without|cannot|[a-z]+n[\x27’]t|prohibited from|'
+    r'not (?:be )?required to|no obligation to|not entitled to|not permitted to|not allowed to))\s*$', re.I)
 
 
 def _occurrences(text, phrase):
@@ -7,6 +31,41 @@ def _occurrences(text, phrase):
     while i >= 0:
         yield i, i + len(phrase)
         i = text.find(phrase, i + 1)
+
+
+class _Matches:
+    """One index for presence, authorization and protection checks on this text."""
+
+    def __init__(self, text):
+        self.text = text
+        self.in_value = {i for m in _VALUE.finditer(text) for i in range(m.start()+1, m.end())}
+        self.cache = {}
+
+    def whole(self, start, end):
+        def word(c):
+            return c.isascii() and (c.isalnum() or c == '_')
+        s = self.text
+        if start in self.in_value or end in self.in_value:
+            return False
+        if start and word(s[start-1]) and word(s[start]):
+            return False
+        if end < len(s) and word(s[end-1]) and word(s[end]):
+            return False
+        return not _NEGATIVE.search(s, 0, start)
+
+    def hits(self, phrase):
+        if phrase not in self.cache:
+            self.cache[phrase] = [(a, b) for a, b in _occurrences(self.text, phrase)
+                                  if self.whole(a, b)]
+        return self.cache[phrase]
+
+    def ranges(self, terms):
+        return [p for t in terms for p in self.hits(t)]
+
+    def protected(self, phrase):
+        # Keep even overlapping occurrences. A surviving substring of a
+        # different value or a negated phrase cannot discharge the lock.
+        return tuple(self.whole(a, b) for a, b in _occurrences(self.text, phrase))
 
 
 def _patch(source, edit):
@@ -42,12 +101,11 @@ def _patches(source, edits):
     return edits
 
 
-def _apply(source, patches, omit=None):
+def _apply(source, patches):
     out, cursor = [], 0
-    for start, end, value, i in patches:
-        if i != omit:
-            out.extend((source[cursor:start], value))
-            cursor = end
+    for start, end, value, _ in patches:
+        out.extend((source[cursor:start], value))
+        cursor = end
     return ''.join(out) + source[cursor:]
 
 
@@ -55,24 +113,86 @@ def _inside(start, end, ranges):
     return start == end or any(a <= start and end <= b for a, b in ranges)
 
 
-def _bounded(source, text, patches, criteria):
-    # A single broad replacement must not swallow unrelated words between
-    # separate authorized targets. Newly inserted language is bounded too.
-    def locations(name, s):
-        return [pos for literal in criteria[name] for pos in _occurrences(s, literal)]
-    old = locations('forbidden', source)
-    new = locations('required', text)
+def _structures(source, entries):
+    """Check independent local instructions, never inferred from edits."""
+    need(isinstance(entries, list), 'structure array')
+    windows = []
+    for item in entries:
+        need(isinstance(item, dict) and set(item) == {'start', 'old', 'new', 'authority'}
+             and all(label(item[k]) for k in ('old', 'new', 'authority')), 'structure fields')
+        left, right, a, b, _ = _patch(source, {k: item[k] for k in ('start', 'old', 'new')})
+        # Require unchanged context on each interior side. Paragraph edges
+        # can serve as anchors, but a complete rewrite cannot anchor itself.
+        need((left < a or left == 0) and (b < right or right == len(source))
+             and (left < a or b < right), 'missing structure context')
+        windows.append((left, right, item['new']))
+    windows.sort()
+    need(all(u[1] <= v[0] for u, v in zip(windows, windows[1:])), 'overlapping structure')
+    return windows
+
+
+def _structured(source, patches, windows):
+    # Project from original offsets. A matching fragment elsewhere in the
+    # revised paragraph is insufficient. Reject edits spanning a window edge.
+    for left, right, expected in windows:
+        local = []
+        for a, b, value, i in patches:
+            if left <= a and b <= right:
+                local.append((a-left, b-left, value, i))
+            elif a < right and left < b:
+                return False
+        if _apply(source[left:right], local) != expected:
+            return False
+    return True
+
+
+_GLUE = re.compile(r'[ \t]*[，、；：。！？,;:.!?]?[ \t]*'
+                   r'(?:并且|并|且|及|以及|和|与|或者|或|and|or)?'
+                   r'[ \t]*[，、；：。！？,;:.!?]?[ \t]*', re.I)
+
+
+def _covered(index, start, end, ranges, authorized):
+    if _inside(start, end, ranges):
+        return True
+    if not authorized:
+        return False
+
+    def glue(a, b):
+        if a == b:
+            return True
+        # Never treat a decimal or grouping mark as sentence punctuation.
+        if not index.whole(a, b):
+            return False
+        return bool(_GLUE.fullmatch(index.text, a, b))
+
+    # Extra material may only flank a single covered interval. Do not join
+    # two unrelated grants or accept arbitrary words from a structural goal.
+    return glue(start, end) or any(
+        a < end and start < b and glue(start, max(start, a)) and glue(min(end, b), end)
+        for a, b in ranges)
+
+
+def _bounded(before, after, patches, criteria, windows):
+    old = before.ranges(criteria['forbidden'])
+    new = after.ranges(criteria['required'])
     for group in criteria.get('equivalents', []):
-        for literal in group:
-            new.extend(_occurrences(text, literal))
-    locks = locations('preserve', source)
+        new.extend(after.ranges(group))
+    locks = [pos for w in criteria['preserve'] for pos in _occurrences(before.text, w)]
     delta = 0
     for start, end, value, _ in patches:
         if any(a < end and start < b for a, b in locks):
             return False
-        if not _inside(start, end, old):
+        authorized = any(a <= start and end <= b for a, b, _ in windows)
+        # An empty range alone must not let a connector split a value, or
+        # let its deletion merge two values into one.
+        at = start + delta
+        if start == end and start in before.in_value and not _inside(at, at+len(value), new):
             return False
-        if not _inside(start + delta, start + delta + len(value), new):
+        if not value and at in after.in_value and not _inside(start, end, old):
+            return False
+        if not _covered(before, start, end, old, authorized):
+            return False
+        if not _covered(after, at, at + len(value), new, authorized):
             return False
         delta += len(value) - (end - start)
     return True
@@ -80,6 +200,8 @@ def _bounded(source, text, patches, criteria):
 
 def evaluate(data):
     need(isinstance(data, dict) and label(data.get('reviewer')), 'independent reviewer')
+    need(set(data) <= {'reviewer', 'source', 'candidate', 'edits', 'required', 'forbidden',
+                       'preserve', 'structure', 'alternatives', 'equivalents'}, 'minimal fields')
     source, candidate = data.get('source'), data.get('candidate')
     need(label(source) and label(candidate), 'nonempty source and proposed text')
     for name in ('required', 'forbidden', 'preserve'):
@@ -90,36 +212,41 @@ def evaluate(data):
     need(isinstance(groups, list) and
          all(isinstance(group, list) and group and all(label(w) for w in group)
              and len(set(group)) == len(group) for group in groups), 'invalid equivalents')
-    need(data['forbidden'] or data['required'] or data['preserve'] or groups, 'empty instructions')
+    windows = _structures(source, data.get('structure', []))
+    need(data['forbidden'] or data['required'] or data['preserve'] or groups or windows,
+         'empty instructions')
     need(all(w in source for w in data['preserve']), 'missing protected source term')
     need(not set(data['forbidden']).intersection(data['required'] + data['preserve']),
          'contradictory instructions')
 
-    def targets(text):
-        return (all(w in text for w in data['required']) and
-                all(any(w in text for w in group) for group in groups) and
-                all(w not in text for w in data['forbidden']))
+    before = _Matches(source)
+    locks = {w: before.protected(w) for w in data['preserve']}
 
-    def preserved(text):
-        return all(source.count(w) == text.count(w) for w in data['preserve'])
-
-    def safe(text):
-        return targets(text) and preserved(text)
+    def inspect(patches, expected=None):
+        actual = _apply(source, patches)
+        after = _Matches(actual)
+        exact = expected is None or expected == actual
+        target = after if exact else _Matches(expected)
+        targets = (all(target.hits(w) for w in data['required']) and
+                   all(any(target.hits(w) for w in group) for group in groups) and
+                   all(not target.hits(w) for w in data['forbidden']))
+        preserved = all(all(saved) and target.protected(w) == saved for w, saved in locks.items())
+        structure = _structured(source, patches, windows)
+        in_scope = _bounded(before, after, patches, data, windows if structure else [])
+        return dict(candidate_mismatch=exact, targets_not_met=targets,
+                    protected_terms_changed=preserved, out_of_scope=in_scope,
+                    structure_not_met=structure)
 
     def cost(patches):
         return sum(end - start + len(value) for start, end, value, _ in patches)
 
     patches = _patches(source, data.get('edits'))
-    after = _apply(source, patches)
-    exact = candidate == after
-    in_scope = _bounded(source, after, patches, data)
-    flags = {'candidate_mismatch': exact, 'targets_not_met': targets(candidate),
-             'protected_terms_changed': preserved(candidate), 'out_of_scope': in_scope}
+    flags = inspect(patches, candidate)
     blockers = [name for name, ok in flags.items() if not ok]
     withdrawal = []
     for i in range(len(patches)):
-        restored = _apply(source, patches, omit=i)
-        withdrawal.append(safe(restored))
+        restored = [p for p in patches if p[3] != i]
+        withdrawal.append(all(inspect(restored).values()))
         if withdrawal[-1]:
             blockers.append('unnecessary edit ' + str(i))
 
@@ -129,8 +256,7 @@ def evaluate(data):
     costs = []
     for n, edits in enumerate([[]] + options):
         other = _patches(source, edits)
-        text = _apply(source, other)
-        valid = safe(text) and _bounded(source, text, other, data)
+        valid = all(inspect(other).values())
         costs.append((cost(other), valid))
         if valid and cost(other) < cost(patches):
             blockers.append('keep original' if n == 0 else 'cheaper alternative ' + str(n-1))
@@ -145,5 +271,7 @@ def evaluate(data):
     return dict(status='review' if blockers else 'localPass', blockers=blockers,
                 source_sha256=sha(source.encode()), candidate_sha256=sha(candidate.encode()),
                 changed_characters=cost(patches), withdrawal_safe=withdrawal,
-                alternatives=costs, checks=dict(exact=exact, targets=targets(candidate),
-                preserved=preserved(candidate), in_scope=in_scope)), lines
+                alternatives=costs, semantic_review_required=True, structure_count=len(windows),
+                checks=dict(exact=flags['candidate_mismatch'], targets=flags['targets_not_met'],
+                            preserved=flags['protected_terms_changed'], in_scope=flags['out_of_scope'],
+                            structure=flags['structure_not_met'])), lines

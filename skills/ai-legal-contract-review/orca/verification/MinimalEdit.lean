@@ -9,6 +9,7 @@ structure Plan where
   targets : Bool
   preserved : Bool
   inScope : Bool
+  structureOK : Bool
   cost : Nat
   changes : Nat
   withdrawalSafe : List Bool
@@ -22,7 +23,7 @@ def noBetter (p : Plan) : Bool :=
   p.alternatives.all (fun a => !a.2 || decide (p.cost ≤ a.1))
 
 def passes (p : Plan) : Bool :=
-  p.exactText && p.targets && p.preserved && p.inScope &&
+  p.exactText && p.targets && p.preserved && p.inScope && p.structureOK &&
   necessary p && noBetter p
 
 theorem withdrawalFails (p : Plan) (h : passes p = true) (s : Bool)
@@ -43,9 +44,13 @@ theorem costsNoMore (p : Plan) (h : passes p = true) (n : Nat)
 theorem outsideScopeFails (p : Plan) (h : p.inScope = false) :
     passes p = false := by simp [passes, h]
 
-example : passes ⟨true,true,true,true,0,0,[],[(0,true)]⟩ = true := by decide
-example : passes ⟨true,true,true,true,5,1,[true],[]⟩ = false := by decide
-example : passes ⟨true,true,true,true,5,1,[false],[(4,true)]⟩ = false := by decide
-example : passes ⟨true,true,true,true,5,1,[],[]⟩ = false := by decide
+theorem structureFailure (p : Plan) (h : p.structureOK = false) :
+    passes p = false := by simp [passes, h]
+
+example : passes ⟨true,true,true,true,true,0,0,[],[(0,true)]⟩ = true := by decide
+example : passes ⟨true,true,true,true,false,1,1,[false],[]⟩ = false := by decide
+example : passes ⟨true,true,true,true,true,5,1,[true],[]⟩ = false := by decide
+example : passes ⟨true,true,true,true,true,5,1,[false],[(4,true)]⟩ = false := by decide
+example : passes ⟨true,true,true,true,true,5,1,[],[]⟩ = false := by decide
 
 end LocalEdit

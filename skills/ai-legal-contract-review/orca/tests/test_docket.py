@@ -9,7 +9,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from tools import grounds
+from tools import decision, grounds
 
 KIT = Path(__file__).resolve().parents[1]
 
@@ -249,7 +249,7 @@ class Docket(unittest.TestCase):
                     application="Evidence reviewed", basis="yes", arose=arose,
                     survives=survives, enforceable=enforceable)
 
-    def pin_claim(self):
+    def pin_claim(self, *, unexamined=(), verified=True):
         claim = self.opinion["claim"]
         data = read(KIT / "examples/grounds.json")
         subject = {k: claim[k] for k in ("claimant", "respondent", "law", "remedy")}
@@ -261,8 +261,8 @@ class Docket(unittest.TestCase):
         rule = evidence["rules"].pop(candidate["basis_id"])
         findings = {f["id"]: f for f in evidence["findings"]}
         evidence["findings"] = []
-        data["coverage"].update(reviewer=data["reviewer"], candidates=[],
-                                reason="Reviewed all grounds for this payment.")
+        data["coverage"].update(reviewer=data["reviewer"], candidates=list(unexamined),
+                                verified=verified, reason="Inventory of potential payment grounds.")
         propositions = {"arose": "The payment condition was met.",
                         "survives": "The payment obligation was released.",
                         "enforceable": "The payment date has passed."}
@@ -305,6 +305,28 @@ class Docket(unittest.TestCase):
         write(self.res, self.opinion)
         self.cli("pin", code=2)
 
+    def test_compare_claim_preserves_other_findings_for_all_truth_values(self):
+        for proposed in decision.TRUTH:
+            for final in decision.TRUTH:
+                with self.subTest(proposed=proposed, final=final):
+                    blockers = ["prior finding"]
+                    decision.compare_claim(proposed, final, blockers)
+                    expected = ["prior finding"]
+                    if proposed != final:
+                        expected.append(["claim", "unknown or inconsistent", final])
+                    self.assertEqual(blockers, expected)
+
+    def test_complete_negative_requires_no_further_claim_review(self):
+        self.prepare("claim")
+        self.opinion["claim"].update(claimant="Ada", respondent="Ben", law="Fictionland",
+            remedy="payment", proposed="no", paths=[self.ground("one", arose="no")])
+        self.opinion["conclusion"] = "negative"
+        self.pin_claim()
+        r = self.cli("check", code=1)
+        self.assertTrue(r["modules"]["grounds"]["coverage"])
+        self.assertEqual(r["claim"], "no")
+        self.assertEqual(r["blockers"], ["no matching Lean certificate"])
+
     def test_alternative_grounds_and_real_certificate_when_available(self):
         self.prepare("claim")
         self.opinion["claim"].update(claimant="Ada", respondent="Ben", law="Fictionland",
@@ -314,10 +336,60 @@ class Docket(unittest.TestCase):
         lean = bool(shutil.which("lean"))
         r = self.cli("check", code=0 if lean else 1, use_lean=lean)
         self.assertEqual(r["claim"], "yes")
+        self.assertEqual(r["modules"]["grounds"]["result"], "yes")
+        self.assertFalse(r["modules"]["grounds"]["blockers"])
+        self.assertNotIn(["claim", "unknown or inconsistent", "yes"], r["blockers"])
         self.assertFalse(r["legal_approval"])
         if lean:
             self.assertEqual(r["certificate"]["status"], "verified")
             self.assertEqual(r["status"], "CHECKED_POSITIVE")
+
+    def test_incomplete_coverage_does_not_contradict_unknown_proposal(self):
+        self.prepare("claim")
+        self.opinion["claim"].update(claimant="Ada", respondent="Ben", law="Fictionland",
+            remedy="payment", proposed="unknown", paths=[self.ground("one", arose="no")])
+        self.opinion["conclusion"] = "hold"
+        self.pin_claim(unexamined=["other"])
+        r = self.cli("check", code=1)
+        report = r["modules"]["grounds"]
+        self.assertFalse(report["coverage"])
+        self.assertEqual((report["examined_result"], report["result"], r["claim"]),
+                         ("no", "unknown", "unknown"))
+        self.assertEqual(r["status"], "REVIEW")
+        self.assertIn(["grounds", "incomplete candidate coverage"], r["blockers"])
+        self.assertFalse([b for b in r["blockers"] if isinstance(b, list) and b[0] == "claim"])
+        self.assertNotIn("inconsistent remedy", r["blockers"])
+
+    def test_negative_proposal_cannot_bypass_unverified_coverage(self):
+        self.prepare("claim")
+        self.opinion["claim"].update(claimant="Ada", respondent="Ben", law="Fictionland",
+            remedy="payment", proposed="no", paths=[self.ground("one", arose="no")])
+        self.opinion["conclusion"] = "negative"
+        self.pin_claim(verified=False)
+        # The short resolution format must still use the pinned evidence.
+        self.opinion["claim"] = {"proposed": "no"}
+        write(self.res, self.opinion)
+        r = self.cli("check", code=1)
+        self.assertEqual(r["modules"]["grounds"]["examined_result"], "no")
+        self.assertEqual(r["claim"], "unknown")
+        self.assertIn(["grounds", "incomplete candidate coverage"], r["blockers"])
+        self.assertIn(["claim", "unknown or inconsistent", "unknown"], r["blockers"])
+        self.assertIn("inconsistent remedy", r["blockers"])
+        self.assertEqual(r["status"], "REVIEW")
+
+    def test_supported_alternative_preserves_real_disagreement(self):
+        self.prepare("claim")
+        self.opinion["claim"].update(claimant="Ada", respondent="Ben", law="Fictionland",
+            remedy="payment", proposed="no", paths=[self.ground("one", arose="no"),
+                                                    self.ground("other")])
+        self.pin_claim(unexamined=["third"])
+        r = self.cli("check", code=1)
+        self.assertFalse(r["modules"]["grounds"]["coverage"])
+        self.assertFalse(r["modules"]["grounds"]["blockers"])
+        self.assertEqual(r["claim"], "yes")
+        self.assertEqual(r["blockers"].count(["claim", "unknown or inconsistent", "yes"]), 1)
+        self.assertNotIn("inconsistent remedy", r["blockers"])
+        self.assertEqual(r["status"], "REVIEW")
 
     def test_claim_requires_independent_assessment_and_rejects_altered_facts(self):
         self.prepare("claim")
@@ -325,6 +397,10 @@ class Docket(unittest.TestCase):
         self.opinion["claim"].update(claimant="Ada", respondent="Ben", law="Fictionland",
             remedy="payment", proposed="unknown", paths=[self.ground("one", survives="unknown")])
         self.pin_claim()
+        r = self.cli("check", code=1)
+        self.assertEqual(r["claim"], "unknown")
+        self.assertIn(["grounds", "indeterminate claim"], r["blockers"])
+        self.assertNotIn(["claim", "unknown or inconsistent", "unknown"], r["blockers"])
         self.opinion["claim"]["paths"][0]["survives"] = "yes"
         self.opinion["claim"]["proposed"] = "yes"
         write(self.res, self.opinion)
