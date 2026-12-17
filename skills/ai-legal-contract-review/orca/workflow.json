@@ -1,8 +1,8 @@
 {
-  "version": "3.1",
+  "version": "3.2",
   "primary": "gemini",
   "reviewer": "host",
-  "specialist": "manual-on-trigger",
+  "specialist": "triggered checklist and targeted handoff",
   "routes": {
     "quick": "extract only, no clearance",
     "contract": "full document and incremental scope",
@@ -36,12 +36,16 @@
   },
   "stages": [
     "freeze",
+    "plan",
     "independent_readings",
     "seal",
     "join",
-    "summary",
-    "assist",
-    "apply",
+    "evidence",
+    "actions",
+    "settle",
+    "final",
+    "repair_if_returned",
+    "verify_affected",
     "attest",
     "pin",
     "check"
@@ -63,13 +67,28 @@
   },
   "default_level": "auto",
   "escalate": [
-    "核心订单",
-    "重大交易",
-    "高风险",
-    "跨主体合规",
-    "监管调查",
-    "签署批准",
+    "\u6838\u5fc3\u8ba2\u5355",
+    "\u91cd\u5927\u4ea4\u6613",
+    "\u9ad8\u98ce\u9669",
+    "\u8de8\u4e3b\u4f53\u5408\u89c4",
+    "\u76d1\u7ba1\u8c03\u67e5",
+    "\u7b7e\u7f72\u6279\u51c6",
     "high-risk transaction",
     "regulatory investigation"
-  ]
+  ],
+  "supervisor": "independent fresh session on each event",
+  "coordinator": {
+    "command": "python3 legal.py supervise CASE",
+    "native": "--run --provider-approved --agent AGENT",
+    "wakeup": [
+      "frozen",
+      "joined",
+      "draft_or_question_ready",
+      "answers_ready",
+      "worker_done"
+    ],
+    "budget": "control/budget_Gn.json",
+    "manual_default": true,
+    "auto_send": false
+  }
 }

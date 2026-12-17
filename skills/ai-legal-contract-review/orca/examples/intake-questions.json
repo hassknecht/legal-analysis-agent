@@ -1,0 +1,72 @@
+[
+  {
+    "id": "A1",
+    "scope": "虚构服务甲，企业版 v2",
+    "fact": "retention",
+    "question": "日志保留多少天？",
+    "status": "known",
+    "answer": "7 天",
+    "source": "部署记录第 4 项"
+  },
+  {
+    "id": "A2",
+    "scope": "虚构服务甲，企业版 v2",
+    "fact": "retention",
+    "question": "多久删除日志？",
+    "status": "missing",
+    "necessary": true,
+    "owner": "系统运维负责人",
+    "checked": ["订单第 2 项"]
+  },
+  {
+    "id": "B1",
+    "scope": "虚构服务乙，企业版 v2",
+    "question": "备份是否同步删除？",
+    "status": "missing",
+    "necessary": true,
+    "owner": "备份管理员",
+    "checked": ["删除记录第 6 项"]
+  },
+  {
+    "id": "B2",
+    "scope": "虚构服务乙，企业版 v2",
+    "question": "备份是否同步删除?",
+    "status": "missing",
+    "necessary": true,
+    "owner": "备份管理员",
+    "checked": ["部署记录第 9 项"]
+  },
+  {
+    "id": "C",
+    "question": "本项义务是否适用于备份？",
+    "status": "legal"
+  },
+  {
+    "id": "D",
+    "question": "审计日志是否另行保存？",
+    "status": "missing",
+    "necessary": false
+  },
+  {
+    "id": "E",
+    "scope": "虚构服务丙，企业版 v2",
+    "question": "本版本的备份周期是几天？",
+    "status": "known",
+    "source": "备份配置第 5 项",
+    "answer": "7 天",
+    "original": "备份周期为 3 天",
+    "proposed": "备份周期为 7 天",
+    "necessary": true,
+    "reason": "原表所填天数与本版本的实际配置不符",
+    "technical_confirmation": {
+      "role": "technical",
+      "confirmed": true,
+      "by": "示例管理员",
+      "source": "示例确认记录第 3 项",
+      "id": "E",
+      "scope": "虚构服务丙，企业版 v2",
+      "original": "备份周期为 3 天",
+      "proposed": "备份周期为 7 天"
+    }
+  }
+]

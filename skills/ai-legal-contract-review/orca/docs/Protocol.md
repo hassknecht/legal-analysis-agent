@@ -1,6 +1,6 @@
 # 从证据到结论
 
-3.1 的独立核证和工作量选择见 docs/Upgrade31.md。表单操作见 docs/Assist.md。
+3.2 的督查规则以 docs/Supervision.md 为准。3.1 的独立核证和工作量选择见 docs/Upgrade31.md。表单操作见 docs/Assist.md。
 
 ## 原件和独立性
 
@@ -49,7 +49,7 @@ unchanged、wordingFixed、businessOK 只记录事实，不足以关闭。若只
 
 ## 最终文字核对
 
-如有 protected，先将拟交付意见原样写入 out/opinion.md，填完 resolution.json。运行 python3 legal.py digest 案号。核证人逐项对照意见和实际修改，确认与 handling 一致后，将返回的两个摘要连同 checked 为 true 填入 host/evidence.json 的 delivery 对象，再执行 pin。摘要不代表已经读过两份文件，不能自动勾选。此后任一文件改动，旧核验证明失效。完整例子见下，须替换摘要。
+按 docs/Supervision.md 提交 out/answers.json 和 resolution.json，验收后由程序生成 out/opinion.md。运行 python3 legal.py digest 案号。核证人逐项对照意见和实际修改，确认与 handling 一致后，将返回的两个摘要连同 checked 为 true 填入 host/evidence.json 的 delivery 对象，再执行 pin。摘要不代表已经读过两份文件，不能自动勾选。此后任一文件改动，旧核验证明失效。完整例子见下，须替换摘要。
 
 ```json
 {"delivery":{"checked":true,"opinion_sha256":"实际意见摘要","resolution_sha256":"实际记录摘要"}}

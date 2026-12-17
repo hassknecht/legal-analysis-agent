@@ -1,4 +1,5 @@
 """Single-paragraph checks against independently specified terms and local structure."""
+from itertools import combinations
 import re
 
 from tools.decision import label, need, sha
@@ -220,7 +221,15 @@ def _bounded(before, after, patches, criteria, windows):
     return True
 
 
-def evaluate(data):
+def _has_target(data):
+    return any(data.get(k) for k in ('required', 'forbidden', 'equivalents', 'structure'))
+
+
+def _cost(patches):
+    return sum(end - start + len(value) for start, end, value, _ in patches)
+
+
+def _assessment(data, *, allow_missing=False):
     need(isinstance(data, dict) and label(data.get('reviewer')), 'independent reviewer')
     need(set(data) <= {'reviewer', 'source', 'candidate', 'edits', 'required', 'forbidden',
                        'preserve', 'structure', 'alternatives', 'equivalents'}, 'minimal fields')
@@ -235,7 +244,7 @@ def evaluate(data):
          all(isinstance(group, list) and group and all(label(w) for w in group)
              and len(set(group)) == len(group) for group in groups), 'invalid equivalents')
     windows = _structures(source, data.get('structure', []))
-    need(data['forbidden'] or data['required'] or data['preserve'] or groups or windows,
+    need(allow_missing or _has_target(data) or data['preserve'],
          'empty instructions')
     need(all(w in source for w in data['preserve']), 'missing protected source term')
     need(not set(data['forbidden']).intersection(data['required'] + data['preserve']),
@@ -259,10 +268,8 @@ def evaluate(data):
                     protected_terms_changed=preserved, out_of_scope=in_scope,
                     structure_not_met=structure)
 
-    def cost(patches):
-        return sum(end - start + len(value) for start, end, value, _ in patches)
-
     patches = _patches(source, data.get('edits'))
+    cost = _cost(patches)
     flags = inspect(patches, candidate)
     blockers = [name for name, ok in flags.items() if not ok]
     withdrawal = []
@@ -279,8 +286,8 @@ def evaluate(data):
     for n, edits in enumerate([[]] + options):
         other = _patches(source, edits)
         valid = all(inspect(other).values())
-        costs.append((cost(other), valid))
-        if valid and cost(other) < cost(patches):
+        costs.append((_cost(other), valid))
+        if valid and _cost(other) < cost:
             blockers.append('keep original' if n == 0 else 'cheaper alternative ' + str(n-1))
 
     def b(x):
@@ -288,47 +295,118 @@ def evaluate(data):
     outcomes = '[' + ','.join(map(b, withdrawal)) + ']'
     alternatives = '[' + ','.join(f'({n},{b(ok)})' for n, ok in costs) + ']'
     values = ','.join(map(b, flags.values()))
-    plan = f'⟨{values},{cost(patches)},{len(patches)},{outcomes},{alternatives}⟩'
+    plan = f'⟨{values},{cost},{len(patches)},{outcomes},{alternatives}⟩'
     lines = [f'example : LocalEdit.passes {plan} = {b(not blockers)} := by decide']
     return dict(status='review' if blockers else 'localPass', blockers=blockers,
                 source_sha256=sha(source.encode()), candidate_sha256=sha(candidate.encode()),
-                changed_characters=cost(patches), withdrawal_safe=withdrawal,
+                changed_characters=cost, withdrawal_safe=withdrawal,
                 alternatives=costs, semantic_review_required=True, structure_count=len(windows),
                 checks=dict(exact=flags['candidate_mismatch'], targets=flags['targets_not_met'],
                             preserved=flags['protected_terms_changed'], in_scope=flags['out_of_scope'],
-                            structure=flags['structure_not_met'])), lines
+                            structure=flags['structure_not_met'])), lines, inspect, patches
+
+
+def evaluate(data):
+    report, lines, _, _ = _assessment(data)
+    return report, lines
+
+
+def _skip(data):
+    if not _has_target(data):
+        return 'missing_target'
+    if len(data['edits']) > 8:
+        return 'too_many_edits'
+    if len(data['source']) > 12000:
+        return 'source_too_long'
+    if len(data.get('alternatives', [])) > 12:
+        return 'too_many_alternatives'
+    return None
+
+
+def _compare(data, baseline, lines, inspect, patches):
+    # Use the original offsets and the very same checks as the submitted draft.
+    # A single withdrawal from a subset has already been checked at the previous
+    # size. Cache booleans only, not paragraph text or the full set of variants.
+    source, edits = data['source'], data['edits']
+    passed = {}
+    best = None
+    for size in range(len(edits) + 1):
+        for keep in combinations(range(len(edits)), size):
+            selected = [p for p in patches if p[3] in keep]
+            if size == 0:
+                passed[keep] = baseline['alternatives'][0][1]
+            elif size == len(edits):
+                passed[keep] = all(baseline['checks'].values())
+            elif size == len(edits) - 1:
+                missing = next(i for i in range(len(edits)) if i not in keep)
+                passed[keep] = baseline['withdrawal_safe'][missing]
+            else:
+                passed[keep] = all(inspect(selected).values())
+            if not passed[keep] or any(passed[keep[:i]+keep[i+1:]] for i in range(size)):
+                continue
+            cost = _cost(selected)
+            if any(ok and other < cost for other, ok in baseline['alternatives']):
+                continue
+            item = (cost, size, keep)
+            if best is None or item < best[0]:
+                target = _apply(source, selected)
+                if label(target):
+                    best = item, target
+    result = dict(considered=len(passed), semantic_review_required=True,
+                  proposed_subset=None, legal_approval=False)
+    if best is None:
+        return dict(result, status='REVIEW', reason='no_valid_subset'), []
+    (_, _, keep), target = best
+    subset = [dict(edits[i]) for i in keep]
+    removed = [i for i in range(len(edits)) if i not in keep]
+    if removed:
+        report, proofs = evaluate(dict(data, edits=subset, candidate=target))
+    else:
+        report, proofs = baseline, lines
+    need(not report['blockers'], 'subset replay failed')
+    result['proposed_subset'] = dict(kept_indices=list(keep), removed_indices=removed,
+                                     edits=subset, candidate=target, report=report)
+    return dict(result, status='ADVISORY_ONLY',
+                reason='smaller_subset' if removed else 'no_smaller_subset'), proofs
 
 
 def shortlist(data):
     """Compare only whole edits within one paragraph. Never invent text or write a draft."""
-    from itertools import combinations
-    need(isinstance(data,dict) and isinstance(data.get('edits'),list),'edit plan required')
-    source=data['source']
-    edits=data['edits']
-    need(len(edits)<=8 and len(source)<=12000 and len(data.get('alternatives',[]))<=12,
-         'too many choices for local enumeration, split by independently reviewed purpose')
-    need(data.get('required') or data.get('equivalents') or data.get('forbidden') or data.get('structure'),
-         'independent target required')
-    baseline,_=evaluate(data)
-    need(baseline['checks']['exact'],'submitted candidate differs from actual edits')
-    best=None
-    count=0
-    # Do not mix authors or add changes. Include the actual unchanged text.
-    for size in range(len(edits)+1):
-        for keep in combinations(range(len(edits)),size):
-            subset=[edits[i] for i in keep]
-            target=_apply(source,_patches(source,subset))
-            report,proofs=evaluate(dict(data,edits=subset,candidate=target))
-            count+=1
-            if report['blockers']:continue
-            item=(report['changed_characters'],size,keep)
-            if best is None or item<best[0]:
-                best=(item,subset,target,report,proofs)
-    result=dict(considered=count,original=baseline,semantic_review_required=True,
-                proposed_subset=None,legal_approval=False)
-    if best is None:
-        return dict(result,status='REVIEW'),[]
-    (_,_,keep),subset,target,report,proofs=best
-    result['proposed_subset']=dict(kept_indices=list(keep),removed_indices=[i for i in range(len(edits)) if i not in keep],
-                                  edits=subset,candidate=target,report=report)
-    return dict(result,status='ADVISORY_ONLY'),proofs
+    need(isinstance(data, dict) and isinstance(data.get('edits'), list)
+         and isinstance(data.get('source'), str) and isinstance(data.get('alternatives', []), list),
+         'edit plan required')
+    reason = _skip(data)
+    need(reason != 'missing_target', 'independent target required')
+    need(not reason, 'too many choices for local enumeration, split by independently reviewed purpose')
+    baseline, lines, inspect, patches = _assessment(data)
+    need(baseline['checks']['exact'], 'submitted candidate differs from actual edits')
+    result, proofs = _compare(data, baseline, lines, inspect, patches)
+    return dict(result, original=baseline), proofs
+
+
+def audit(data):
+    """Keep the submitted plan authoritative, even when a smaller plan passes."""
+    report, lines, inspect, patches = _assessment(data, allow_missing=True)
+    reason = _skip(data) if report['checks']['exact'] else 'candidate_mismatch'
+    if reason:
+        comparison = dict(status='REVIEW', reason=reason, considered=0,
+                          proposed_subset=None, semantic_review_required=True, legal_approval=False)
+    else:
+        comparison, _ = _compare(data, report, lines, inspect, patches)
+        reason = comparison['reason']
+        if reason == 'no_smaller_subset':
+            comparison['proposed_subset'] = None
+        elif reason == 'smaller_subset':
+            # Re-certify the *submitted* draft with the extra comparison. This
+            # catches edits that can only be dropped together. Never substitute
+            # the proof of the advisory subset for the original draft's proof.
+            subset = comparison['proposed_subset']['edits']
+            options = data.get('alternatives', [])
+            if subset and subset not in options:
+                report, lines = evaluate(dict(data, alternatives=options + [subset]))
+                comparison['added_alternative_index'] = len(options)
+    if reason != 'no_smaller_subset':
+        report['status'] = 'review'
+        report['blockers'].append('shortlist ' + reason)
+    report['shortlist'] = comparison
+    return report, lines

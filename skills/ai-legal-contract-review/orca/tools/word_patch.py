@@ -147,14 +147,31 @@ def accept(doc):
 def parse(xml):
     require(b"<!DOCTYPE" not in xml.replace(b"\x00",b"").upper(), "DTD not supported")
     doc = dom.parseString(xml)
+    # Report all incompatible revision classes, since fixing the first one
+    # alone may still leave paragraph or row deletions that change the clean
+    # document. Never print the text, authors, comments or source identifiers.
+    unsupported = defaultdict(int)
+    first_error = None
     for e in doc.getElementsByTagName("*"):
         k = name(e)
         if k in INLINE:
-            require(name(e.parentNode) in ("p","hyperlink"), "nested or structural revision")
-            require(all(name(r) == "r" for r in children(e)), "complex existing revision")
+            parent = name(e.parentNode)
+            if parent not in ("p","hyperlink"):
+                first_error = first_error or "nested or structural revision"
+                kind = {"trPr": "table row", "sdtContent": "content control"}.get(parent, "structural")
+                if parent == "rPr" and name(e.parentNode.parentNode) == "pPr":
+                    kind = "paragraph mark"
+                unsupported[kind + " " + k] += 1
+            elif not all(name(r) == "r" for r in children(e)):
+                first_error = first_error or "complex existing revision"
+                unsupported["complex inline " + k] += 1
         elif k.startswith("move") or k in ("cellDel","cellIns","cellMerge","numberingChange",
                                            "conflictIns","conflictDel","altChunk"):
-            raise ValueError("complex revision or imported content")
+            first_error = first_error or "complex revision or imported content"
+            unsupported["move, structural conflict or import"] += 1
+    if unsupported:
+        counts = ", ".join(f"{kind}={count}" for kind, count in sorted(unsupported.items()))
+        raise ValueError(f"{first_error} ({counts}). Review existing revisions in Word before editing.")
     return doc
 
 

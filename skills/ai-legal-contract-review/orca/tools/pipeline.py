@@ -26,10 +26,46 @@ def project(file):
 
 def diff(case,word):
     suffix='.docx' if word else '.txt'
-    a=project(case/('inputs/original'+suffix))
-    b=project(case/('draft/revised'+suffix))
+    original=case/('inputs/original'+suffix)
+    draft=case/('draft/revised'+suffix)
+    need(not case.is_symlink() and all(not f.parent.is_symlink() and not f.is_symlink()
+                                      for f in (original,draft)), 'copy files locally')
+    a=project(original)
+    b=project(draft)
     need(list(a)==list(b),'paragraph structure changed, manual review')
     return {k:(a[k],b[k]) for k in a if a[k]!=b[k]}
+
+def _edit_reports(c,scope,plans,owner=None):
+    need(scope.get('route')=='edit' and type(scope.get('word')) is bool,'edit scope required')
+    changed=diff(c,scope['word'])
+    need(isinstance(plans,dict) and set(plans)==set(changed),
+         'review every changed paragraph exactly once')
+    paragraphs,blockers,proofs={},[],[]
+    for pid,(before,after) in changed.items():
+        row=plans[pid]
+        need(isinstance(row,dict) and row.get('source')==before and row.get('candidate')==after,
+             'different actual text '+pid)
+        if owner is not None:
+            need(row.get('reviewer')==owner,'independent edit reviewer')
+        report,lines=minimal.audit(row)
+        proofs.extend(lines)
+        paragraphs[pid]=report
+        blockers.extend(['minimal',pid,b] for b in report['blockers'])
+        if rights.inspect_text(after):
+            blockers.append(['minimal',pid,'review surviving or introduced permission tension'])
+        advice=report['shortlist']
+        proposal=advice['proposed_subset']
+        if proposal and rights.inspect_text(proposal['candidate']):
+            advice.update(status='REVIEW',reason='subset_permission_tension',proposed_subset=None)
+            blockers.append(['minimal',pid,'review permission tension in smaller subset'])
+    return dict(paragraphs=paragraphs,blockers=blockers,legal_approval=False),proofs
+
+def audit_edits(c,scope,plans):
+    """Read-only draft comparison. The host and proofs are checked again at formal review."""
+    result,_=_edit_reports(c,scope,plans)
+    if not result['paragraphs']:
+        result['blockers'].append('explain decision to keep original')
+    return result
 
 def effects(before,after):
     need(all(before.get(k)==after.get(k) for k in ('scope','features','scenarios','required')),
@@ -59,20 +95,12 @@ def attach(case,scope,config,host,result,proofs):
     for k in needed:
         data=modules[k]
         if k=='minimal':
-            changed=diff(case,scope['word'])
-            need(isinstance(data,dict) and set(data)==set(changed),'review every changed paragraph exactly once')
-            reports[k]={}
-            for pid,(before,after) in changed.items():
-                row=data[pid]
-                need(row['source']==before and row['candidate']==after,'different actual text '+pid)
-                need(row['reviewer']==host['owner'],'independent edit reviewer')
-                report,lines=minimal.evaluate(row)
-                proofs.extend(lines)
-                reports[k][pid]=report
-                blockers.extend([k,pid,b] for b in report['blockers'])
-                if rights.inspect_text(after):
-                    blockers.append([k,pid,'review surviving or introduced permission tension'])
-            if not changed and not label(host.get('no_change_reason')):
+            need(label(host.get('owner')),'independent edit reviewer')
+            audit,lines=_edit_reports(case,scope,data,host['owner'])
+            proofs.extend(lines)
+            reports[k]=audit['paragraphs']
+            blockers.extend(audit['blockers'])
+            if not reports[k] and not label(host.get('no_change_reason')):
                 blockers.append('explain decision to keep original')
             continue
         if k in ('grounds','obligations'):

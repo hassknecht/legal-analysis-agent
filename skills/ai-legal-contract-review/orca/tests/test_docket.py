@@ -249,7 +249,7 @@ class Docket(unittest.TestCase):
                     application="Evidence reviewed", basis="yes", arose=arose,
                     survives=survives, enforceable=enforceable)
 
-    def pin_claim(self, *, unexamined=(), verified=True):
+    def pin_claim(self, *, unexamined=(), verified=True, supervised=False):
         claim = self.opinion["claim"]
         data = read(KIT / "examples/grounds.json")
         subject = {k: claim[k] for k in ("claimant", "respondent", "law", "remedy")}
@@ -292,6 +292,10 @@ class Docket(unittest.TestCase):
         claim["paths"] = report["paths"]
         write(self.evidence, self.host)
         write(self.res, self.opinion)
+        if supervised:
+            self.checkpoint()
+            self.host["delivery"] = dict(self.cli("digest"), checked=True)
+            write(self.evidence, self.host)
         self.cli("pin")
 
     def test_legacy_claim_cannot_replace_missing_grounds(self):
@@ -316,12 +320,33 @@ class Docket(unittest.TestCase):
                         expected.append(["claim", "unknown or inconsistent", final])
                     self.assertEqual(blockers, expected)
 
+    def checkpoint(self):
+        # A typed, fictional supervisory fixture, never a live worker.
+        result = self.cli("supervise")
+        for stage in ("plan", "evidence", "final"):
+            self.assertEqual(result["state"], stage)
+            req = read(self.c/result["request"])
+            items = {}
+            for key in req["items"]:
+                if stage=="plan":
+                    items[key] = dict(criterion="Check the relevant account.",sources=["inputs/term.txt"])
+                else:
+                    items[key] = dict(state="pass",effect="Fictional account decision",
+                                      reason="Rule checked against fixture",
+                                      refs=[dict(file="inputs/term.txt",anchor="L1",quote="old account")])
+            write(self.c/result["output"], dict(req["format"],reader="fixture-"+stage,items=items))
+            if stage=="evidence":
+                write(self.c/"out/answers.json",{k:"The prior account is disabled." for k in items})
+            result = self.cli("supervise")
+        self.assertTrue(result["delivery_checked"])
+        self.assertFalse(result["legal_approval"])
+
     def test_complete_negative_requires_no_further_claim_review(self):
         self.prepare("claim")
         self.opinion["claim"].update(claimant="Ada", respondent="Ben", law="Fictionland",
             remedy="payment", proposed="no", paths=[self.ground("one", arose="no")])
         self.opinion["conclusion"] = "negative"
-        self.pin_claim()
+        self.pin_claim(supervised=True)
         r = self.cli("check", code=1)
         self.assertTrue(r["modules"]["grounds"]["coverage"])
         self.assertEqual(r["claim"], "no")
@@ -332,7 +357,7 @@ class Docket(unittest.TestCase):
         self.opinion["claim"].update(claimant="Ada", respondent="Ben", law="Fictionland",
             remedy="payment", proposed="yes", paths=[self.ground("first", arose="no"),
                                                      self.ground("other")])
-        self.pin_claim()
+        self.pin_claim(supervised=True)
         lean = bool(shutil.which("lean"))
         r = self.cli("check", code=0 if lean else 1, use_lean=lean)
         self.assertEqual(r["claim"], "yes")

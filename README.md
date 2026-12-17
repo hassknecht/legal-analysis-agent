@@ -2,7 +2,11 @@
 
 
 
-## Orca 双人审查 3.1
+## Orca 3.2 双人审查与独立督查
+
+[独立督查、交接及定向复验](skills/ai-legal-contract-review/orca/docs/Supervision.md) · [四项流程验证](skills/ai-legal-contract-review/orca/docs/GuardLogic.md)
+
+冻结、汇集、拟改稿和收到交付时运行 `python3 legal.py supervise CASE`。默认生成本地任务，外部派发须有本案许可和预算。核证人独立确认交付版本，保留所有未决事项。
 
 参阅 [启动说明](skills/ai-legal-contract-review/orca/START.md)、[鉴定式与请求权](skills/ai-legal-contract-review/orca/docs/Method.md) 及 [复核记录](skills/ai-legal-contract-review/orca/docs/Protocol.md)。从仓库运行时，在 skills/ai-legal-contract-review/orca 目录执行 python3 tools/checks.py setup。由已获准的 Gemini 会话初审，另一模型的主会话独立复核后合并。只作定位时不调度。Lean 检查已提交的要件、证据条件、争点及修改授权。检查结果不构成签署许可。请只使用虚构材料测试公开项目。
 

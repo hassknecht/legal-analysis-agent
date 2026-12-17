@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "id": "Active1",
+      "kind": "fact",
+      "topic": "active_accounts",
+      "value": "Only one active account is supported.",
+      "entity": "FICTIONAL SAMPLE ENTITY",
+      "product": "FICTIONAL WIDGET 2",
+      "region": "FICTIONAL REGION ZZ",
+      "direction": "outbound",
+      "exceptions": [],
+      "case": null,
+      "approved": true,
+      "approved_by": "FICTIONAL TEST ISSUER",
+      "approved_on": "2026-01-01",
+      "effective_from": "2026-01-01",
+      "valid_until": "2030-12-31",
+      "source": {
+        "file": "precedent_source.json",
+        "locator": "product_test",
+        "sha256": "14dc2cdc5bf5d88e5b1e0da13abed611ddae15db7ef453a9695d3f794f46a0b7"
+      },
+      "supersedes": []
+    },
+    {
+      "id": "Transfer2",
+      "kind": "position",
+      "topic": "transfer",
+      "value": "Require deactivation of the old account upon transfer.",
+      "entity": "FICTIONAL SAMPLE ENTITY",
+      "product": "FICTIONAL WIDGET 2",
+      "region": "FICTIONAL REGION ZZ",
+      "direction": "outbound",
+      "exceptions": [],
+      "case": null,
+      "approved": true,
+      "approved_by": "FICTIONAL TEST ISSUER",
+      "approved_on": "2026-01-01",
+      "effective_from": "2026-01-01",
+      "valid_until": "2030-12-31",
+      "source": {
+        "file": "precedent_source.json",
+        "locator": "decision_2",
+        "sha256": "14dc2cdc5bf5d88e5b1e0da13abed611ddae15db7ef453a9695d3f794f46a0b7"
+      },
+      "supersedes": []
+    }
+  ]
+}

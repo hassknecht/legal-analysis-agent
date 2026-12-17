@@ -99,3 +99,29 @@ python3 legal.py shortlist examples/minimal.json --logic-only
 去掉 --logic-only 可调用 Lean 检查建议稿的规则结果。程序将原稿和已有改动的全部保留组合逐一比较，仅在满足全部已登记条件、逐项撤回均失败、没有更小合格备选的组合里，先按变动字符数、后按改动数及原始次序列出一份建议。不会拼接两名作者的文字。单段限 8 处，原文限 12000 字符，外部备选最多 12 组。超过限制时人工复核不同修改目标和相互依赖关系，不得机械拆句以绕过检查。
 
 original 为原候选的检查报告。proposed_subset.kept_indices 与 removed_indices 按提交顺序从零计数。找不到满足要求的组合就返回 REVIEW。即使有建议也仅为 ADVISORY_ONLY，不改 Word 或证据。必须复核剩余文字是否足以落实法律目的。若一处替换内部仍有冗余，须另提更短候选。Lean 只复算送检方案的判断关系，不证明枚举过程、文字等效或所有可能写法中最短。
+
+## 在实际草稿上复核
+
+正式 `edit` 检查会自动逐段比较。锁定证据前，可先用同一组规则只读核对。以 `matters/PrintShop` 案件为例，合并两份独立审查记录并备好草稿后，先运行一次 `python3 -B legal.py prefill PrintShop`。独立核证人核定修改目的，补齐 `host/minimal-template.json`，将逐段计划填入 `host/evidence.json` 的 `modules.minimal`。从项目根目录执行预检。
+
+```sh
+python3 -B legal.py audit-edits PrintShop
+```
+
+程序接口为 `pipeline.audit_edits(c, scope, plans)`，其中 `c` 是案件目录的 Path 对象，`scope` 是该案的范围记录，`plans` 是逐段计划。文本按行号 `L1`、`L2` 填写，保留行尾换行。Word 按正文段号 `p1`、`p2` 填写，包括表格内的段落。程序核对 `inputs/original` 与 `draft/revised` 的同格式文件，拒绝漏段、多报、文本不符和段落增删。Word 只比较可提取的行内正文，另行检查表格结构、已有修订、批注和版式。预检不核实核证人身份，不执行 Lean，不写入案件文件。正式检查重新读取原件及草稿，核对核证人、修改依据与其他义务。
+
+`paragraphs` 按段列出已提交草稿的检查结果。`blockers` 列出未解决事项。`legal_approval` 始终为假。两稿相同须说明保留原文的理由。正式结果中按 `modules.minimal[段号].shortlist` 查看各段比较结果。
+
+| reason | 处理 |
+|---|---|
+| `smaller_subset` | 存在可一并撤回的改动。原候选稿被拦截。逐项核对 `proposed_subset.removed_indices` 及保留文字的法律效果 |
+| `no_smaller_subset` | 已登记改动中未找到更小的合格组合。仍需核对单处措辞、跨段义务与授权边界 |
+| `missing_target` | 未独立列明修改目标。仅列保留文字不足以判断其余改动的必要性 |
+| `too_many_edits`、`source_too_long`、`too_many_alternatives` | 超过单段枚举上限，保留常规逐项检查结果，转人工复核 |
+| `candidate_mismatch` | 登记的改动无法重放出实际草稿。先核对改动与版本 |
+| `no_valid_subset` | 现有组合均不合格。核查未达目标、保留事项和已另行登记的更短备选 |
+| `subset_permission_tension` | 撤回后出现整体授权与限制冲突的线索。暂不展示该建议，复核授权对象、行为和条件 |
+
+例如，虚构印刷指示要求把印刷改为寄送，两种颜色均要保留，先后顺序没有要求。把 `Print red blue` 改成 `Send blue red` 时，若将两个颜色分别替换，只撤回一处会漏掉一种颜色。两处一起撤回得到 `Send red blue`，满足给定条件，改动从 23 个字符降至 9 个。若顺序涉及权利先后，须在结构目标中事先锁定。
+
+找到更小组合时，程序保留实际草稿的摘要、成本及阻断原因。若该组合未在备选中登记且并非原文，会将它作为额外备选加入本次检查，`added_alternative_index` 是从零起算的备选序号。Lean 复算实际草稿与该备选的成本关系。枚举只比较整处撤回，最多检查 256 个组合，复用已核对的结果。任何建议均须另核，程序不会据此改动草稿、确认等效或批准签署。

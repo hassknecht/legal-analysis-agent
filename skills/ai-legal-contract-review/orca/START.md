@@ -1,8 +1,8 @@
-# Orca 法律审查 3.1
+# Orca 法律审查 3.2
 
 默认由 Gemini 初审，当前非 Gemini 主对话承担独立复核、调度与合并。两名审查者可以并行读同一个版本。只定位、摘录或简单核对数字，由主对话直接完成。程序不自动签字、修改原件、发件或代替有权人接受风险。
 
-先读 docs/Upgrade31.md 选择审查级别。日常咨询可以在合并意见后停止。核证请参照 docs/Assist.md。
+先读 docs/Supervision.md 与 docs/Upgrade31.md。双人摘要只作内部草稿，逐题交付还需完成独立督查。核证请参照 docs/Assist.md。
 
 ## 快速启动
 
@@ -58,11 +58,13 @@ sh examples/start.sh example01
 
 复制下面一段给主对话。第一次只用随包的虚构案。重复演示请换案号。主对话应保留实际回执和耗时，不得自称启动了未运行的模型。
 
-> 读取 AGENTS.md、START.md 和 docs/Protocol.md。只用虚构案 example01。本案允许 Gemini CLI 读取此虚构素材。以当前会话独立复核，运行原生 Gemini 初审。先固定自己的独立结果，再读取 Gemini 报告。依照两份证据和原文生成带来源的合并意见，停在需要独立核证之处。报告实际会话、派发编号、未决事项及哪些检查没有运行。不允许模拟另一名审查者。
+> 读取 AGENTS.md、START.md 和 docs/Protocol.md。只用虚构案 example01。遵循 docs/Supervision.md 另派独立督查会话，未取得许可时仅生成本地任务。本案允许 Gemini CLI 读取此虚构素材。以当前会话独立复核，运行原生 Gemini 初审。先固定自己的独立结果，再读取 Gemini 报告。依照两份证据和原文生成带来源的合并意见，停在需要独立核证之处。报告实际会话、派发编号、未决事项及哪些检查没有运行。不允许模拟另一名审查者。
 
 主对话执行的原生命令如下。已派发的任务勿再手动执行。--provider-approved 表示本案已获准使用该外部模型，不能凭脚本参数取得资料授权。
 
 ```sh
+python3 legal.py supervise example01
+# 将计划交独立会话。实际派发和回收按 docs/Supervision.md 执行。
 python3 legal.py dispatch example01 --provider-approved
 python3 legal.py spec example01 reviewer
 ```
@@ -75,10 +77,11 @@ python3 legal.py inspect example01
 python3 legal.py seal example01 primary --mode native
 python3 legal.py join example01
 python3 legal.py summary example01
+python3 legal.py supervise example01
 python3 legal.py spec example01 settle
 ```
 
-settle 由主对话执行，只在双方固定并汇集后提供第二阶段任务书。join 汇集初审、独立复核、主审预定、前轮及全文扫描事项，生成议题表和待填写的独立证据表。主对话此时才看初审报告。核证人查核事实，填写 host/evidence.json。主会话填写 resolution.json，详见 docs/Protocol.md。演示案和所有设有 protected 的案件还须将拟交付意见写入 out/opinion.md。执行 python3 legal.py digest example01，由核证人逐项对照，登记两份摘要及核对结果至 host/evidence.json 的 delivery 对象后再 pin。拟保留原文时先问是否已有足够覆盖，不得把处理建议自动写成“已获批准”。
+settle 由主对话执行，只在双方固定并汇集后提供第二阶段任务书。join 汇集初审、独立复核、主审预定、前轮及全文扫描事项，生成议题表和待填写的独立证据表。主对话此时才看初审报告。核证人查核事实，填写 host/evidence.json。主会话填写 resolution.json，详见 docs/Protocol.md。每次收到回执时执行 supervise。根据任务填写 out/answers.json，验收后由程序生成 out/opinion.md。执行 python3 legal.py digest example01，由核证人逐项对照，登记两份摘要及核对结果至 host/evidence.json 的 delivery 对象后再 pin。拟保留原文时先问是否已有足够覆盖，不得把处理建议自动写成“已获批准”。
 
 ```sh
 python3 legal.py pin example01

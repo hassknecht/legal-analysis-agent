@@ -1,0 +1,12 @@
+{
+  "precedent": {
+    "library": "/private-location/precedent_catalog.json",
+    "entity": "FICTIONAL SAMPLE ENTITY",
+    "product": "FICTIONAL WIDGET 2",
+    "region": "FICTIONAL REGION ZZ",
+    "direction": "outbound",
+    "exceptions": [],
+    "as_of": "2026-12-17",
+    "valid_until": "2030-12-31"
+  }
+}

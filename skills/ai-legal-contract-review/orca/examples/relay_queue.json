@@ -1,0 +1,9 @@
+{
+  "P1": {"role": "primary", "key": "scopeA", "state": "partial", "reader": "session1"},
+  "P2": {"role": "primary", "handoff_of": "P1", "state": "returned", "reader": "session2"},
+  "P3": {"role": "primary", "repair_of": "P2", "state": "pending"},
+  "R1": {"role": "reviewer", "state": "complete", "reader": "session3"},
+  "G1": {"role": "guard", "depends": ["P3", "R1"], "state": "pending"},
+  "S1": {"role": "source", "depends": ["G1"], "state": "pending"},
+  "G2": {"role": "guard", "depends": ["S1"], "state": "pending"}
+}
