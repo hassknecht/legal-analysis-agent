@@ -10,7 +10,7 @@ python3 -B -c 'import json; from tools.minimal import evaluate; print(evaluate(j
 
 | 字段 | 内容 |
 |---|---|
-| reviewer | 独立复核会话标识，由主程序另核身份 |
+| reviewer | 应与独立核证人 owner 相同，区别于两名审查会话 |
 | source、candidate | 同一段落的原文与候选全文。保留空格、换行和标点，使用相同的修订显示方式 |
 | forbidden | 要消除的确切文字，需包含足够上下文，避免新文字中的相同名词导致误判 |
 | required | 修改后必须全部出现的确切文字。无此要求时填空数组 |
@@ -87,3 +87,15 @@ python3 -B -c 'import json; from tools.minimal import evaluate; print(evaluate(j
 localPass 仅指候选稿与改动记录精确对应、在所列范围内逐处撤回均不能满足要求，且给定候选中没有更小的合格方案。Lean 检查程序提交的布尔判断、次数和成本之间的关系。文字识别和定位由 Python 执行。
 
 semantic_review_required 始终为真。程序只识别部分常见单位、否定词和英文单词边界，可能漏掉跨句否定、例外、特殊币种及隐含条件，也可能将相邻文字误认为同一数值。复核人须另核主体、义务、期限起算点、法律效果及主协议优先关系。仍需检查同一替换内部能否精简，另核 Word 痕迹、版式、批注和清洁稿。
+
+## 同一段落多改一处时怎样处理
+
+在定稿前，按前述格式填写一段原文及独立确认的目标。以下命令带有虚构输入，可直接试用。
+
+```sh
+python3 legal.py shortlist examples/minimal.json --logic-only
+```
+
+去掉 --logic-only 可调用 Lean 检查建议稿的规则结果。程序将原稿和已有改动的全部保留组合逐一比较，仅在满足全部已登记条件、逐项撤回均失败、没有更小合格备选的组合里，先按变动字符数、后按改动数及原始次序列出一份建议。不会拼接两名作者的文字。单段限 8 处，原文限 12000 字符，外部备选最多 12 组。超过限制时人工复核不同修改目标和相互依赖关系，不得机械拆句以绕过检查。
+
+original 为原候选的检查报告。proposed_subset.kept_indices 与 removed_indices 按提交顺序从零计数。找不到满足要求的组合就返回 REVIEW。即使有建议也仅为 ADVISORY_ONLY，不改 Word 或证据。必须复核剩余文字是否足以落实法律目的。若一处替换内部仍有冗余，须另提更短候选。Lean 只复算送检方案的判断关系，不证明枚举过程、文字等效或所有可能写法中最短。

@@ -31,6 +31,7 @@ python3 legal.py spec draft01 settle
 - control/locations.json 按可确认的同一文档、版本和段落安排回看顺序。一个段落中的两个独立授权必须分别核实。跨文件位置不明时不合并。
 - 如有 inputs/original.docx 或 inputs/original.txt，control/proposals.json 列出两名审查者意见的实际文字差异、仅单方提出的修改和无法唯一匹配的建议。填写报告的 edits 时，逐项提供 paragraph、old 和 new。无意见用空数组。任何建议都不能据此直接写入正式稿。
 - 需要核证时，host/checklist.json 已预填争点、出处和待核字段。按 docs/Assist.md 操作。已有依据可引用，但授权及有权人对具体后果的接受须另有证据。未决项保留原状。普通咨询不强制填满核证表。
+- 两名审查者即使同意一处改动，也要做撤回试验。同段多处修改时，使用 python3 legal.py shortlist examples/minimal.json --logic-only 试算可保留的组合，实际案件替换为经核对的单段输入。没有独立目标就保留待核，不推定两份相同意见等于授权。详见 docs/Minimal.md。
 - 修改稿备妥后，运行 python3 legal.py prefill draft01，按实际改动生成 host/minimal-template.json，仅包含变动段落的两版文字。独立核证人另填目标、保护项、授权来源和候选，核对后放入证据表 modules.minimal。不得从候选稿反推唯一允许措辞。
 - 所有导航文件都供内部使用。控制台同时显示两份原始意见，向业务交付时只保留必要结论和可操作的待确认事项。
 

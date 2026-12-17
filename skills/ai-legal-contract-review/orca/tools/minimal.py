@@ -297,3 +297,38 @@ def evaluate(data):
                 checks=dict(exact=flags['candidate_mismatch'], targets=flags['targets_not_met'],
                             preserved=flags['protected_terms_changed'], in_scope=flags['out_of_scope'],
                             structure=flags['structure_not_met'])), lines
+
+
+def shortlist(data):
+    """Compare only whole edits within one paragraph. Never invent text or write a draft."""
+    from itertools import combinations
+    need(isinstance(data,dict) and isinstance(data.get('edits'),list),'edit plan required')
+    source=data['source']
+    edits=data['edits']
+    need(len(edits)<=8 and len(source)<=12000 and len(data.get('alternatives',[]))<=12,
+         'too many choices for local enumeration, split by independently reviewed purpose')
+    need(data.get('required') or data.get('equivalents') or data.get('forbidden') or data.get('structure'),
+         'independent target required')
+    baseline,_=evaluate(data)
+    need(baseline['checks']['exact'],'submitted candidate differs from actual edits')
+    best=None
+    count=0
+    # Do not mix authors or add changes. Include the actual unchanged text.
+    for size in range(len(edits)+1):
+        for keep in combinations(range(len(edits)),size):
+            subset=[edits[i] for i in keep]
+            target=_apply(source,_patches(source,subset))
+            report,proofs=evaluate(dict(data,edits=subset,candidate=target))
+            count+=1
+            if report['blockers']:continue
+            item=(report['changed_characters'],size,keep)
+            if best is None or item<best[0]:
+                best=(item,subset,target,report,proofs)
+    result=dict(considered=count,original=baseline,semantic_review_required=True,
+                proposed_subset=None,legal_approval=False)
+    if best is None:
+        return dict(result,status='REVIEW'),[]
+    (_,_,keep),subset,target,report,proofs=best
+    result['proposed_subset']=dict(kept_indices=list(keep),removed_indices=[i for i in range(len(edits)) if i not in keep],
+                                  edits=subset,candidate=target,report=report)
+    return dict(result,status='ADVISORY_ONLY'),proofs

@@ -450,11 +450,12 @@ def main():
     parser=argparse.ArgumentParser()
     sub=parser.add_subparsers(dest='op',required=True)
     sub.add_parser('demo')
-    for op in ('demo-all','analyze'):
+    for op in ('demo-all','analyze','shortlist'):
         p=sub.add_parser(op)
         p.add_argument('--logic-only',action='store_true')
         if op=='analyze':
             p.add_argument('module',choices=pipeline.CHECKS)
+        if op in ('analyze','shortlist'):
             p.add_argument('input',type=Path)
     for op in ['init','freeze','status','spec','dispatch','seal','join','pin','check','word','inspect','digest','assist','apply','summary','attestation','prefill']:
         a=sub.add_parser(op)
@@ -478,6 +479,11 @@ def main():
         return d.demo()
     if a.op=='demo-all':
         return pipeline.demo(a.logic_only)
+    if a.op=='shortlist':
+        result,proofs=pipeline.minimal.shortlist(read(a.input))
+        if proofs:
+            result['certificate']=dict(status='skipped',assertions=len(proofs)) if a.logic_only else d.certify(proofs)
+        return result
     if a.op=='analyze':
         return pipeline.run(a.module,read(a.input),a.logic_only)
     c=CASES/a.case
