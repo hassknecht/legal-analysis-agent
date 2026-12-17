@@ -1,6 +1,8 @@
-# Orca 法律审查 3.0
+# Orca 法律审查 3.1
 
 默认由 Gemini 初审，当前非 Gemini 主对话承担独立复核、调度与合并。两名审查者可以并行读同一个版本。只定位、摘录或简单核对数字，由主对话直接完成。程序不自动签字、修改原件、发件或代替有权人接受风险。
+
+先读 docs/Upgrade31.md 选择审查级别。日常咨询可以在合并意见后停止。核证请参照 docs/Assist.md。
 
 ## 快速启动
 
@@ -72,6 +74,7 @@ python3 legal.py seal example01 reviewer --mode host
 python3 legal.py inspect example01
 python3 legal.py seal example01 primary --mode native
 python3 legal.py join example01
+python3 legal.py summary example01
 python3 legal.py spec example01 settle
 ```
 

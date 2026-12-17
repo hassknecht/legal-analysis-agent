@@ -86,3 +86,45 @@ def preview(c,s,scope):
                 findings=len(rows),locations=len(visits),worklist=visits,
                 protected=scope['protected'],unresolved=[k for k,row in
                 d.read(c/'resolution.json')['issues'].items() if row['state']=='unresolved'])
+
+
+def proposals(reports,source):
+    """Compare the actual net text of alternative recommendations at a location."""
+    from tools import minimal
+    plans,invalid={},[]
+    for role,report in reports.items():
+        edits=report.get('edits',[])
+        if not isinstance(edits,list):
+            invalid.append([role,'edits array required'])
+            continue
+        for n,e in enumerate(edits):
+            try:
+                d.need(isinstance(e,dict) and set(e)=={'paragraph','old','new'},'edit fields')
+                pid=e['paragraph']
+                d.need(isinstance(pid,str) and pid in source,'unknown paragraph')
+                old,new=e['old'],e['new']
+                _,_,i,j,value=minimal._patch(source[pid],dict(old=old,new=new))
+            except (ValueError,TypeError,KeyError) as err:
+                invalid.append([role,n,str(err)])
+                continue
+            key=(pid,i,j,value)
+            hit=plans.setdefault(key,dict(paragraph=pid,start=i,old=source[pid][i:j],new=value,readers=[]))
+            if role in hit['readers']:
+                invalid.append([role,n,'duplicate proposal'])
+            else:hit['readers'].append(role)
+    for x in plans.values():
+        x['review']='compare effects' if len(x['readers'])>1 else 'independent justification needed'
+    return dict(proposals=list(plans.values()),invalid=invalid,legal_approval=False)
+
+def prefill(c,scope):
+    from tools import pipeline
+    changes=pipeline.diff(c,scope['word'])
+    return {key:dict(reviewer='',source=origin,candidate=new,edits=[],required=[],forbidden=[],preserve=[],
+                      equivalents=[],alternatives=[],structure=[]) for key,(origin,new) in changes.items()}
+
+def routing(config,scope,brief):
+    """Explicit risk declarations prevail. Brief cues only raise the level."""
+    risk=scope.get('high_risk',False)
+    if scope['route']!='quick' and any(cue.casefold() in brief.casefold() for cue in config['escalate']):
+        risk=True
+    return level(config,dict(scope,high_risk=risk))

@@ -10,20 +10,30 @@ _CURRENCY = (r'(?:人民币|新台币|港币|美元|美金|欧元|英镑|日元|
              r'US\$|HK\$|CA\$|A\$|CN¥|[$¥￥€£₩₹]|USD|RMB|CNY|HKD|EUR|GBP|JPY|AUD|CAD|SGD)')
 _DIGITS = r'[\d零〇一二两三四五六七八九十百千万亿兆壹贰叁肆伍陆柒捌玖拾佰仟萬億]'
 _UNIT = (rf'(?:{_CURRENCY}|[%％‰‱]|个百分点|基点|元整|元|圆|角|分钟|分|个?(?:工作日|自然日)|'
-         r'日|天|周|个月|月|年|小时|秒|次|笔|份|件|倍|个|'
+         r'日|天|周|个月|月|季度|年|小时|秒|次|笔|份|件|倍|个|人|股|单|套|张|台|'
          r'(?:percent(?:age points?)?|bps|days?|weeks?|months?|years?|hours?|'
          r'calendar days?|business days?|dollars?|million|billion|thousand)(?![a-z]))')
 _VALUE = re.compile(
     rf'(?:(?:{_CURRENCY}|[-−－+＋负]|百分之|千分之|万分之)\s*){{0,3}}'
     rf'(?:[.．]\d+|{_DIGITS}+(?:[.,，．点٫٬’\x27]{_DIGITS}+|[ \u00a0\u202f]\d{{3}}(?!\d))*)'
-    rf'(?:[eE][-+]?\d+)?(?:\s*{_UNIT})?(?:\s*{_CURRENCY})?'
-    rf'(?:\s*(?:[/／]|每|per\s+)\s*{_UNIT})?', re.I)
+    rf'(?:[eE][-+]?\d+)?(?:\s+[百千万亿萬億]+)?(?:\s*{_UNIT})?(?:\s*{_CURRENCY})?'
+    rf'(?:(?<=[元圆角])(?:\s*{_DIGITS}+角)?(?:\s*{_DIGITS}+分)?)?'
+    rf'(?:\s*(?:[/／]|每|per\s+)\s*{_UNIT})*', re.I)
 _NEGATIVE = re.compile(
     r'(?:(?:不|未|无|非|勿|莫|免|禁止|严禁|拒绝|禁止其)'
     r'(?:应当|应|须|需|需要|得|能|可|可以|享有|有权|权|负有|负|必|再|予|于|允许|同意|'
     r'承担|擅自|自行|直接|间接|另行|单独|继续|要求|义务|有|被){0,3}|'
     r'(?<![a-z])(?:not|no|never|without|cannot|[a-z]+n[\x27’]t|prohibited from|'
-    r'not (?:be )?required to|no obligation to|not entitled to|not permitted to|not allowed to))\s*$', re.I)
+    r'not (?:be )?required to|no (?:obligation|duty|right|authority) to|'
+    r'not entitled to|not permitted to|not allowed to))$', re.I)
+
+
+def _negated(text, end):
+    while end and text[end-1].isspace():
+        end -= 1
+    # Inspect only the immediate qualifier, avoiding a full scan of the
+    # paragraph for every occurrence. All listed qualifiers fit in 48 chars.
+    return _NEGATIVE.search(text, max(0, end-48), end)
 
 
 def _occurrences(text, phrase):
@@ -51,7 +61,7 @@ class _Matches:
             return False
         if end < len(s) and word(s[end-1]) and word(s[end]):
             return False
-        return not _NEGATIVE.search(s, 0, start)
+        return not _negated(s, start)
 
     def hits(self, phrase):
         if phrase not in self.cache:
@@ -146,9 +156,10 @@ def _structured(source, patches, windows):
     return True
 
 
-_GLUE = re.compile(r'[ \t]*[，、；：。！？,;:.!?]?[ \t]*'
-                   r'(?:并且|并|且|及|以及|和|与|或者|或|and|or)?'
-                   r'[ \t]*[，、；：。！？,;:.!?]?[ \t]*', re.I)
+_MARK = r'[，、；：。！？,;:.!?]'
+_GLUE = re.compile(rf'[ \t]*(?:{_MARK}[ \t]*)?'
+                   r'(?:(?:并且|并|且|及|以及|和|与|或者|或|and|or)[ \t]*)?'
+                   rf'(?:{_MARK}[ \t]*)?', re.I)
 
 
 def _covered(index, start, end, ranges, authorized):
@@ -186,10 +197,21 @@ def _bounded(before, after, patches, criteria, windows):
         # An empty range alone must not let a connector split a value, or
         # let its deletion merge two values into one.
         at = start + delta
-        if start == end and start in before.in_value and not _inside(at, at+len(value), new):
+        if start == end and start in before.in_value and not _inside(at, at + len(value), new):
             return False
-        if not value and at in after.in_value and not _inside(start, end, old):
-            return False
+        if not value:
+            # Dropping one digit, unit or negator can change an obligation
+            # without inserting anything. A target elsewhere is insufficient.
+            merged = at in after.in_value
+            if merged and not _inside(start, end, old):
+                return False
+            left = merged or start in before.in_value
+            right = merged or end in before.in_value
+            if _negated(before.text, end) and before.text[end:end+1].isalnum():
+                right = True
+            if (left or right) and not any(a <= at <= b and (not left or a < at)
+                                           and (not right or at < b) for a, b in new):
+                return False
         if not _covered(before, start, end, old, authorized):
             return False
         if not _covered(after, at, at + len(value), new, authorized):

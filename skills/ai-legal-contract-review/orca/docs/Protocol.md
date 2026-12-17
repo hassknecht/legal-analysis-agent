@@ -1,5 +1,7 @@
 # 从证据到结论
 
+3.1 的独立核证和工作量选择见 docs/Upgrade31.md。表单操作见 docs/Assist.md。
+
 ## 原件和独立性
 
 每案在 matters 下。原件、审批及决定采用同一个范围。只放有权使用的原件，包含主协议、在用附件和变更证据。旧案只读。分工由 AGENTS.md 定义，具体任务书由 spec 生成。不要把题目的后续纠错、评分表、其他结果或敏感信息放在模型可读范围。冻结时计算摘要。能写控制目录的人仍能篡改记录，正式使用须把可信原件、审批和记录副本交由独立人员或受控存储保管。当前应用不提供身份认证和操作系统级文件隔离。
@@ -25,7 +27,7 @@ resolution.json 中按顺序填写 question、rule、application、conclusion �
 {"state":"refuted","reason":"订单明确排除另一模块","proof":{"supported":"r1","reviewed":"r2","rebutted":"r3"}}
 ```
 
-独立核证人填写 host/evidence.json 的 owner，禁止初审者自证。records 的例子如下。
+独立核证人填写 host/evidence.json 的 owner，禁止初审及复核会话自证。records 的例子如下。
 
 ```json
 {

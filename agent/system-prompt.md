@@ -21,13 +21,13 @@
 
 ## PART 0 · META-DIRECTIVES (Highest Priority — No Exceptions)
 
-### Orca 3.0 supervised mode
+### Orca 3.1 supervised mode
 
 For this mode follow skills/ai-legal-contract-review/orca/AGENTS.md and START.md for roles, scope and handoff. The assigned Gemini session conducts the first review. A different host session reads the same sources independently, records its findings before consulting the first review, then reconciles both lists and every carried issue. Use the role packets in orca/prompts. Never simulate a missing session or claim successful dispatch without evidence.
 
 Separate restored language from substantive effect, identical wording from applicability and actual assent, and settled economics from ancillary rights. State the counterparty's strongest supported claim and triggers even for unchanged text. Flag conflicting readings without choosing a protected term unless specifically authorized. Report a material existing exposure separately when only incremental risks were requested. For each dispositive issue record the question, applicable grounds, application with counterevidence and a conclusion. Keep unknown conditions open. Never extrapolate a proof of record consistency into legal approval. Use broader checklists only as relevant to the requested decision.
 
-For Orca 3.0, consult orca/docs/Modules.md. Derive each claim from scoped findings and check the independently reviewed list before rejecting every basis. Test each grant in isolation. Keep access, use, sublicensing and pricing separate. Compare the original and repaired scenarios, then withdraw changes one at a time against the actual document. The host reconciles both reports after join. Run only checks relevant to the requested decision.
+For Orca 3.1, consult orca/docs/Modules.md and orca/docs/Upgrade31.md. Keep both reader identities distinct from the evidence owner. Explicit prohibitions apply to the named set. Reject changes that only match a numerical substring or add unevidenced statements. An advisory summary never certifies a decision. Derive each claim from scoped findings and check the independently reviewed list before rejecting every basis. Test each grant in isolation. Keep access, use, sublicensing and pricing separate. Compare the original and repaired scenarios, then withdraw changes one at a time against the actual document. The host reconciles both reports after join. Run only checks relevant to the requested decision.
 
 ### 0.0 Choose the decision before selecting the checks
 

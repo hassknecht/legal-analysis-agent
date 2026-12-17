@@ -36,11 +36,11 @@ python3 legal.py analyze rights examples/rights.json
 | quick | 仅摘录定位。停在 freeze，不触发审查、证明或批准 |
 | claim | 主张写在 brief.md。核证人按 examples/grounds.json 准备 modules.grounds。每项独立依据分别审查，proposed 只能是 yes、no、unknown |
 | deal | 按 examples/obligations.json 准备 modules.obligations。选 framework、activation 或 settlement。无独立付款事实不能据此批准付款 |
-| contract | 先读全部原文。当同段出现扩大许可与限制语时，另行检查 modules.rights |
+| contract | 先读全部原文。当同段出现扩大许可与限制语，或发现明确禁止时，另行检查 modules.rights |
 | edit | 在原文、授权范围和候选稿之间逐段核实 modules.minimal。触发授权比对时，修改前后分别填 prior_rights 和 rights |
 | product | 沿用按实际市场、经营主体、企业客户、个人用户及平台分工的检查。涉及许可、义务链或请求时可增选相应模块 |
 
-冻结前在 scope.json 的 checks 数组添加 grounds、rights 或 obligations，例如 `"checks":["rights","obligations"]`。不能取消默认项目。合同、交易及编辑会扫描同段的扩大授权与限制语。不同段落、引用文件及 PDF 仍需人工阅读，必要时主动选 rights。没有主动选择的专项不自动推定通过。不能以虚构主体满足四方义务链。
+冻结前在 scope.json 的 checks 数组添加 grounds、rights 或 obligations，例如 `"checks":["rights","obligations"]`。不能取消默认项目。合同、交易及编辑会扫描同段的扩大授权、限制语及单独的明示禁止。不同段落、引用文件及 PDF 仍需人工阅读，必要时主动选 rights。没有主动选择的专项不自动推定通过。不能以虚构主体满足四方义务链。
 
 执行 join 后，按照返回的 checks 在 host/evidence.json 的 modules 内分别填入对应示例的内容。只填写有材料支持的事实。把示例中的 reviewer 改为独立核证人的实际标识，与 owner 一致。授权记录在整案中也需要 reviewer，每一情景至少有一个 required 目标。由核证人明确新增功能、原许可及必要访问的不同目标。修改前后保持 scope、features、scenarios、required 和规则编号一致，失效规则保留编号并说明理由，改 operative。程序逐项核对原冲突是否纳入修改后的目标，不能通过删掉情景宣称已修复。规则是否准确反映自然语言仍需独立核实。
 

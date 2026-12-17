@@ -61,5 +61,15 @@
       "product"
     ]
   },
-  "default_level": "auto"
+  "default_level": "auto",
+  "escalate": [
+    "核心订单",
+    "重大交易",
+    "高风险",
+    "跨主体合规",
+    "监管调查",
+    "签署批准",
+    "high-risk transaction",
+    "regulatory investigation"
+  ]
 }
