@@ -28,6 +28,7 @@ class OfflineChecks(unittest.TestCase):
         self.script.parent.mkdir(parents=True)
         shutil.copyfile(KIT / "tools/checks.py", self.script)
         src = KIT / SOURCE if (KIT / SOURCE).exists() else KIT.parent
+        self.ref_source = src
         shutil.copytree(src, self.kit / SOURCE, ignore=shutil.ignore_patterns("__pycache__", "orca"))
         self.source = self.kit / SOURCE
         self.runtime = self.kit / ".runtime" / SKILL
@@ -59,7 +60,7 @@ class OfflineChecks(unittest.TestCase):
         self.assertIn(Path("verification/Review.lean"), installed)
         for name in installed:
             data = (self.runtime / name).read_bytes()
-            self.assertEqual(data, (KIT / SOURCE / name).read_bytes())
+            self.assertEqual(data, (self.ref_source / name).read_bytes())
 
     def test_source_verification_precedes_install_and_run(self):
         repo = (self.kit / VENDOR).rename(self.work / "本地仓库")
@@ -73,7 +74,7 @@ class OfflineChecks(unittest.TestCase):
         self.assertEqual(script.read_bytes(), original)
         script.write_bytes(b'raise SystemExit(99)')
         self.assertIn("SHA-256", self.cli("run", "review", "--help", expected=2).stderr)
-        self.cli("setup", "--source", KIT / VENDOR)
+        self.cli("setup", "--source", self.ref_source)
         self.assertEqual(script.read_bytes(), original)
 
     def test_rejects_redirected_destination(self):

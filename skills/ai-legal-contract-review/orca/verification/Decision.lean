@@ -139,4 +139,18 @@ example : Resolved ⟨1,.fixed,true,true,false,true,false,false,false,true,true,
 example : ¬ Resolved ⟨2,.existing,true,true,true,false,true,false,true,false,true,true,true,false⟩ := by decide
 example : ¬ Resolved ⟨3,.accepted,true,true,true,false,true,false,false,false,false,false,false,false⟩ := by decide
 example : Resolved ⟨4,.refuted,true,true,true,false,false,false,false,false,false,false,false,true⟩ := by decide
+-- Reporting a conflict does not authorize the model to choose one economic term.
+abbrev WithinMandate (changes authorized : Bool) : Prop :=
+  changes = false ∨ authorized = true
+
+theorem noUnmandatedChange (b : Bool) (h : WithinMandate true b) :
+    b = true := by
+  cases h with
+  | inl bad => cases bad
+  | inr ok => exact ok
+
+example : WithinMandate false false := by decide
+example : ¬ WithinMandate true false := by decide
+example : WithinMandate true true := by decide
+
 end Docket

@@ -1,0 +1,44 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+import legal
+from tools.scan_text import scan
+
+
+class Trigger(unittest.TestCase):
+    def test_right_and_condition_survive_word_fixes(self):
+        with TemporaryDirectory() as t, patch.object(legal,'ROOT',Path(t)):
+            c=Path(t)/'case'
+            for sub in ['control','reports','host']:
+                (c/sub).mkdir(parents=True)
+            for role in legal.ROLES:
+                legal.save(c/'reports'/(role+'.json'),{'issues':{}})
+            file=c/'terms.txt'
+            file.write_text('If a package includes new modules, Customer is granted a license to those modules at no additional charge.\nThe price includes delivery.\n',encoding='utf8')
+            result=scan(file)
+            legal.save(c/'control/scan.json',dict(files={'terms':result}))
+            s={'snapshot':'a'*64,'sealed':{r:{} for r in legal.ROLES}}
+            legal.join(c,s,dict(prior={},required={},protected={},route='contract'))
+            union=legal.read(c/'control/union.json')
+            self.assertEqual(len(union),1,union)
+            self.assertIn('L1',next(iter(union.values()))['source'])
+            self.assertEqual(next(iter(legal.read(c/'resolution.json')['issues'].values()))['state'],'unresolved')
+
+
+class Mandate(unittest.TestCase):
+    def test_report_and_rewrite_have_different_authority(self):
+        row={'time':'weekly reconciliation'}
+        for how,auth,blocked in [('flag',{},False),('keep',{},False),('change',{},True),
+              ('change',{'time':{'verified':True,'subject':'weekly reconciliation',
+                 'locator':'approved instruction 2','permission':'monthly'}},False),
+              ('change',{'time':{'verified':True,'subject':'different deal',
+                 'locator':'approved instruction 2','permission':'monthly'}},True)]:
+            proofs=[]
+            issues=[]
+            legal.mandate(row,{'time':how},auth,proofs,issues)
+            self.assertEqual(bool(issues),blocked)
+            self.assertIn('WithinMandate',proofs[0])
+        with self.assertRaises(ValueError):
+            legal.mandate(row,{},{},[],[])

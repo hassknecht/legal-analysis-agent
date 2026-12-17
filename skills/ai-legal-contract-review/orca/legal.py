@@ -75,7 +75,7 @@ def create(c,a):
     for folder in ('inputs','control','reports','out','host','draft'):
         (c/folder).mkdir()
     save(c/'scope.json',dict(route=a.route,case=c.name,word=a.word,clean=a.clean,previous=parent,
-                             retry=a.retry,prior=prior,required={},primary=CONFIG['primary']))
+                             retry=a.retry,prior=prior,required={},protected={},primary=CONFIG['primary']))
     (c/'brief.md').write_text((ROOT/'examples/brief.md').read_text(encoding='utf-8'),encoding='utf-8')
     save(c/'control/origin.json',dict(previous=parent,retry=a.retry,route=a.route,word=a.word,clean=a.clean))
     return {'created':c.name,'previous_count':len(prior),'next':'brief.md, scope.json, inputs/'}
@@ -97,6 +97,9 @@ def freeze(c):
     brief=(c/'brief.md').read_text(encoding='utf-8')
     need(brief.strip() and '[待填写]' not in brief,'finish brief')
     need(not (c/'control/state.json').exists(),'already frozen')
+    for key,v in s['protected'].items():
+        d.token(key)
+        need(d.label(v),'protected subject requires precise text')
     for key,v in s['required'].items():
         d.token(key)
         issue_text(v)
@@ -201,6 +204,11 @@ def join(c,s,scope):
     for path,f in scans['files'].items():
         if f['status']!='scanned':
             alerts[str(len(alerts))]=dict(source=path,question='核查原件和非正文结构',effect='原文仍需核对')
+        for a in f['anchors']:
+            if {'permission','inclusion','charges','exception'} <= set(a['topics']):
+                alerts[str(len(alerts))]=dict(source=path+' '+a['id'],
+                    question='Review conditional entitlement separately from wording and price.',
+                    effect=a['excerpt'])
         for a in f['alerts']:
             alerts[str(len(alerts))]=dict(source=path+' '+a['id'],question=a['code'],effect=a['excerpt'])
     add('scan',alerts)
@@ -208,12 +216,12 @@ def join(c,s,scope):
     save(c/'control/union.json',rows)
     s['joined']=hashed([c/'control/union.json'])
     s['joined_at']=now()
-    form=dict(snapshot=s['snapshot'],issues={k:dict(state='unresolved',proof={},reason='待核') for k in rows},
+    form=dict(snapshot=s['snapshot'],handling={k:'undecided' for k in scope['protected']},issues={k:dict(state='unresolved',proof={},reason='待核') for k in rows},
               stages=[{'stage':k,'text':''} for k in d.STAGES],conclusion='hold')
     if scope['route']=='claim':
         form['claim']=dict(claimant='',respondent='',law='',remedy='',proposed='unknown',paths=[])
     save(c/'resolution.json',form)
-    save(c/'host/evidence.json',dict(snapshot=s['snapshot'],owner='',records={},unreviewed_sources=[],
+    save(c/'host/evidence.json',dict(snapshot=s['snapshot'],owner='',records={},change_authority={},unreviewed_sources=[],
          full_text_checked=False,scope_checked=False,decisions_checked=False))
     return dict(issues=list(rows),legal_approval=False,next='verify sources and prepare host register')
 
@@ -252,6 +260,22 @@ def word(c,scope,full):
     return legacy('redline',*args)
 
 
+def mandate(protected,handling,authority,proofs,blockers):
+    need(isinstance(handling,dict) and isinstance(authority,dict)
+         and set(handling)==set(protected) and set(authority)<=set(protected),'missing or outside mandate')
+    for key,value in handling.items():
+        need(value in ('keep','flag','change','undecided'),'invalid scope treatment')
+        source=authority.get(key,{})
+        auth=bool(source.get('verified') is True and source.get('subject')==protected[key]
+                  and d.label(source.get('locator')) and d.label(source.get('permission')))
+        change=value=='change'
+        denied=change and not auth
+        proofs.append('example : '+('¬ ' if denied else '')+'WithinMandate '+
+                      str(change).lower()+' '+str(auth).lower()+' := by decide')
+        if denied or value=='undecided':
+            blockers.append([key,'unapproved change' if denied else 'decision needed'])
+
+
 def decide(c,s,scope):
     need('pinned' in s,'pin first')
     host=read(c/'host/evidence.json')
@@ -273,6 +297,7 @@ def decide(c,s,scope):
         need(not doc['issues'],'cannot inject findings after join')
         return dict(status='NO_FINDINGS_MANUAL_REVIEW',legal_approval=False)
     result,proofs=d.evaluate(list(rows),doc['issues'],host['records'],claim)
+    mandate(scope['protected'],doc['handling'],host['change_authority'],proofs,result['blockers'])
     # Check the order of the submitted written record, not a person's thoughts.
     proofs.append('example : Ordered '+' '.join(str([x['stage'] for x in stages].index(k)) for k in d.STAGES)+' := by decide')
     for k in ('full_text_checked','scope_checked','decisions_checked'):
