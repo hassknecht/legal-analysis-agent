@@ -8,7 +8,7 @@
 legal_package/
 ├── README.md                              ← 本文件
 ├── agent/
-│   └── system-prompt.md                   ← Agent system prompt (v3.3，已脱敏)
+│   └── system-prompt.md                   ← Agent system prompt (v3.4，已脱敏)
 └── skills/
     ├── ai-legal-contract-review/          ← 主分析 skill（合同审查 + CUAD + 多法系）
     │   ├── SKILL.md
@@ -16,6 +16,7 @@ legal_package/
     │   ├── tests/                            ← Python 回归测试
     │   ├── verification/Review.lean          ← 必要条件的 Lean 4 证明
     │   ├── references/
+    │   │   ├── scoped-workflows.md
     │   │   ├── review-gate.md
     │   │   ├── company-product-baseline.md   ← 通用空白模板（每个项目填入）
     │   │   ├── cuad-categories.md
@@ -24,6 +25,10 @@ legal_package/
     │   │   ├── template-carryover-traps.md
     │   │   └── upstream-mapping.md
     │   └── scripts/
+    │       ├── product_scope.py
+    │       ├── product_review.py
+    │       ├── docx_review.py
+    │       ├── redline_review.py
     │       ├── review_gate.py
     │       ├── text_checks.py
     │       └── apply_redlines.py
@@ -63,6 +68,14 @@ legal_package/
 程序按项目、版本、行为范围及当事人分别核对，列出缺项、冲突与证据出处。
 日常执行使用 Python 3.10 以上版本。Lean 4 只在修改规则时验证部分必要条件。
 仅安装提示词不会隔离权限，也不会自动核实事实或法条。示例不含实际业务数据。
+
+### 5. 产品审查与合同独立复核
+
+[运行方式、角色分工与输入样例](skills/ai-legal-contract-review/references/scoped-workflows.md)
+
+业务模式和产品上线按主体、功能、客户类型和法域列出待核事项。现有地区入口为中国大陆、欧盟、美国联邦及加州。其他地区须另查。结论依赖外部核实的法律依据和实际履行证据。
+
+合同修改由第二位审查者核实必要性，程序再比对原件、修订稿、清洁稿及授权范围。复杂修订只提供辅助比对。审查结果含合同文字，应保留在非公开目录。此仓库不自动部署模型、安排独立会话或变更文件访问权限。
 
 ## 脱敏说明
 

@@ -1,0 +1,21 @@
+{
+  "action": "launch",
+  "model": "B2B2C",
+  "territories": ["EU", "US-CA"],
+  "roles": {
+    "provider": "Example Engine",
+    "distributor": "Example Outlet",
+    "seller": "Example Outlet",
+    "operator": "Example Outlet",
+    "consumer": "Individual buyers"
+  },
+  "features": {
+    "personal_data": true,
+    "cross_border_access": false,
+    "downstream_access": true,
+    "generated_content": true,
+    "payments": true,
+    "sharing": false,
+    "minors": null
+  }
+}

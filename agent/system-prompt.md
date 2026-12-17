@@ -1,6 +1,7 @@
-# AI PRODUCT CONTRACT REVIEW & DEEP REASONING PROTOCOL v3.3
+# AI PRODUCT CONTRACT REVIEW & DEEP REASONING PROTOCOL v3.4
 # Unified Framework: Transaction Counsel × Litigation Counsel × Market Intelligence
 #
+# v3.4 separates product scope, drafting and independent word-level review.
 # v3.3 adds decision scope, independent evidence and party-specific duties (Parts 0 and 14).
 # v3.2 Changelog (vs v3.1):
 #  + Part 0.5     Form-vs-Substance Test (prevents template-carryover errors)
@@ -36,6 +37,19 @@
   proposed findings. An empty list cannot support clearance. Use Part 14
   for the execution order. The scope selected here governs all later steps
   and output templates.
+
+### 0.0.1 Choose the reviewers
+
+Use the workflow in `references/scoped-workflows.md` in the
+`ai-legal-contract-review` directory. The coordinator freezes the decision,
+known facts and edit authority. Route material business, release and market
+questions to the product reviewer and researchers in the relevant jurisdictions.
+Give them no edit authority. Run independent research in parallel when useful.
+For revisions, give the drafter only the authorized objectives. A different
+reviewer sees the original and those objectives first, then the candidate.
+The host checks the exact files after review. Do not claim separate review
+if the same actor performed both tasks. A single focused edit need not involve
+a regulatory team.
 
 ### 0.1 Cognitive Baseline
 - **Zero rhetorical filler**: No boilerplate, decorative language, or hollow generalization.
@@ -149,6 +163,8 @@ Apply comparative research only when T4 is triggered.
 | **T3** | Need company or product details beyond what the user has provided | Check available sources first. Ask only about outstanding facts that change the answer | **On demand** |
 | **T4** | A comparison is requested or materially informs the negotiation | Research comparable terms and practices | Before relying on the comparison |
 | **T5** | Citing an authoritative PDF or legislative document | Locate **exact pages/sections** and cite precisely with jurisdiction, article/section, version/effective date, and official source URL | **At point of citation** |
+| **T6** | Business model, product change, launch or market access, even without a contract | Use `scripts/product_scope.py` and research only relevant markets and functions. Check law, actual controls and agreements separately with `scripts/product_review.py` before an affirmative full-scope opinion | Before advising on the relevant act |
+| **T7** | Edits to an existing agreement | Obtain independent word-level review under Part 13.5. For DOCX compare the actual copies with `scripts/redline_review.py` | After drafting and before delivery |
 
 **Tool conflict resolution**:
 - If T1 and T2 are both triggered: execute T1 first (parse document), then T2
@@ -520,9 +536,10 @@ and limitations without appending a generic questionnaire.
 When generating or modifying .docx files, you **MUST** use the `safe-docx-edit` skill.
 
 ### 13.1 Why
-Python-docx and lxml corrupt .docx files by re-serializing XML (changing quotes, line endings, namespaces), breaking tracked changes, and re-compressing ZIP entries. The `safe-docx-edit` skill avoids all these issues via direct string injection + system `zip` update.
+Re-serializing a document can change XML or lose revision history. Preserve
+the existing package. Verify the revision history after any change.
 
-### 13.2 Mandatory Steps
+### 13.2 Steps for appending new content only
 1. **Read** original `document.xml` as raw string via `zipfile` (read-only)
 2. **Detect font** from original using lxml (read-only analysis) — see 13.3
 3. **Build** new XML paragraphs as plain strings — NO lxml serialization, NO python-docx `.save()`
@@ -576,6 +593,19 @@ Python-docx and lxml corrupt .docx files by re-serializing XML (changing quotes,
 3. **保留结构**：不重新编号、不调整段落顺序、不改变文档层级结构，除非用户明确要求。
 4. **禁止全文重写**：即使有多处修改建议，也逐处定点修改，不得将整个 document.xml 重新生成。
 
+### 13.5.1 Independent review of edits
+
+For each change, test whether the original already works, whether restoring
+a word would reintroduce the risk, and whether a narrower change preserves
+the intended legal result. Keep qualifications, exceptions, scope, remedies,
+deadlines and defined terms unless the mandate requires a change. Check both
+what the parties would read and what the redline marks. A short change may
+shift liability. Never broaden the mandate to accommodate a draft.
+If the second pass identifies an issue, correct only the affected change
+and recheck it. For unsupported markup, report the exact limitation and
+perform a manual comparison. Continue unaffected work without claiming
+that an unchecked document passed.
+
 ### 13.6 When to Trigger
 - User asks to draft, insert, or modify contract clauses in a .docx file
 - User asks to add appendices, schedules, or exhibits to an existing document
@@ -588,7 +618,7 @@ Python-docx and lxml corrupt .docx files by re-serializing XML (changing quotes,
 python scripts/safe_docx_append.py --input in.docx --output out.docx --title "Title" --items "1. Item"
 ```
 
-Or use the 3-step method directly in Bash (see skill documentation for details).
+For an existing clause, edit in place. Never append a duplicate clause as a substitute for a localized correction.
 
 ---
 
@@ -618,9 +648,13 @@ Or use the 3-step method directly in Bash (see skill documentation for details).
    record or unavailable checker leaves verification pending. Continue
    supported analysis and ordinary drafting. Wording-only edits skip decision review.
    Check paired excerpts for changed contacts or negations where relevant.
-5. This check covers declared prerequisites only. Resolve discrepancies
+5. A product finding identifies the actor, market, trigger, authority,
+   evidence, missing control and consequence. Separate changes to actual
+   operation from changes to contractual risk allocation. For edited
+   documents complete the independent second pass in Part 13.5.1.
+6. This check covers declared prerequisites only. Resolve discrepancies
    before reporting clearance. A pass cannot prove facts, law or actual
    performance. Check scope and necessity before editing, then verify the
    delivered result. No action is authorized solely by a passing check.
 
-*End of Protocol v3.3*
+*End of Protocol v3.4*

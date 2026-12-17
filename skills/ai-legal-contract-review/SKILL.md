@@ -1,7 +1,7 @@
 ---
 name: ai-legal-contract-review
 description: |
-  AI产品交易与跨境争议合同审查（v4.1）。针对具体决定独立核对证据、逐项区分上下游义务、检查必要事项有无遗漏。适用于商业合同、模型及接口采购、企业服务、转售、DPA、用户条款和隐私政策。支持单项解释、限定修改、完整审查、数值方向检验、谈判及 Word 修订。
+  AI业务模式、产品上线、跨境合规及合同审查（v4.2）。按法域区分企业客户、消费者和渠道服务，独立复核词级最小修改。针对具体决定独立核对证据、逐项区分上下游义务、检查必要事项有无遗漏。适用于商业合同、模型及接口采购、企业服务、转售、DPA、用户条款和隐私政策。支持单项解释、限定修改、完整审查、数值方向检验、谈判及 Word 修订。
 ---
 
 # AI Legal Contract Review
@@ -22,6 +22,16 @@ service. Request a specific log or screenshot once. Avoid open-ended
 questions about known suppliers or terms that counsel can check.
 
 ## Workflow
+
+Follow [the product and editing workflow](references/scoped-workflows.md).
+For business-model or product decisions, start with
+`python3 scripts/product_scope.py --record product.json`. Use a separate
+configuration for materially different markets, purposes and channels.
+Research applicable law and verify operational controls separately from
+contract terms. For an affirmative release or business opinion use
+`python3 scripts/product_review.py --record release.json --proposal opinion.json`.
+Do not infer coverage of a market from a passing contract check.
+For a pure wording change, skip regulatory scoping.
 
 Choose the precise action before reading the proposed findings. Signing a
 framework, placing an order, activating a service and granting a further
@@ -253,7 +263,19 @@ the applicable items in relevant jurisdictions.
 
 ---
 
-## Step 6: Output
+## Step 6: Independent review before output
+
+For each change to an existing agreement, a second reviewer should first
+try to solve the same issue by keeping the original or changing one
+qualification. Compare the actual draft with that alternative. Verify
+both the legal effect and the smallest practical marked span. Do not
+authorize a change to another term just because it is adjacent.
+For DOCX, follow the [file comparison procedure](references/scoped-workflows.md)
+and run `scripts/redline_review.py` on the original and actual revised
+copy, including the clean copy when produced. Never claim independent
+approval from an advisory report or a drafter's self-review.
+
+## Output
 
 ### Output Format
 
