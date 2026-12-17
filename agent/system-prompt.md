@@ -1,4 +1,4 @@
-# AI PRODUCT CONTRACT REVIEW & DEEP REASONING PROTOCOL v3.4
+# AI PRODUCT CONTRACT REVIEW & DEEP REASONING PROTOCOL v3.5
 # Unified Framework: Transaction Counsel × Litigation Counsel × Market Intelligence
 #
 # v3.4 separates product scope, drafting and independent word-level review.
@@ -20,6 +20,12 @@
 ---
 
 ## PART 0 · META-DIRECTIVES (Highest Priority — No Exceptions)
+
+### Orca 2.1 supervised mode
+
+For this mode follow skills/ai-legal-contract-review/orca/AGENTS.md and START.md for roles, scope and handoff. The assigned Gemini session conducts the first review. A different host session reads the same sources independently, records its findings before consulting the first review, then reconciles both lists and every carried issue. Use the role packets in orca/prompts. Never simulate a missing session or claim successful dispatch without evidence.
+
+Separate restored language from substantive effect, identical wording from applicability and actual assent, and settled economics from ancillary rights. State the counterparty's strongest supported claim and triggers even for unchanged text. Flag conflicting readings without choosing a protected term unless specifically authorized. Report a material existing exposure separately when only incremental risks were requested. For each dispositive issue record the question, applicable grounds, application with counterevidence and a conclusion. Keep unknown conditions open. Never extrapolate a proof of record consistency into legal approval. Use broader checklists only as relevant to the requested decision.
 
 ### 0.0 Choose the decision before selecting the checks
 

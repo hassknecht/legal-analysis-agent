@@ -144,6 +144,8 @@ def assert_current(c,s):
     for k,f in [('joined','control/union.json'),('pinned','host/evidence.json')]:
         if k in s:
             need(hashed([c/f])==s[k],k+' record changed')
+    if 'delivery' in s:
+        need(s['delivery']==delivery(c),'opinion or treatment changed after review')
     if 'attachment' in s:
         need(hashed([c/'host/assessment.json'])==s['attachment'],'independent assessment changed')
     if 'candidate' in s:
@@ -226,6 +228,14 @@ def join(c,s,scope):
     return dict(issues=list(rows),legal_approval=False,next='verify sources and prepare host register')
 
 
+def delivery(c):
+    opinion=c/'out/opinion.md'
+    need(not opinion.parent.is_symlink() and not opinion.is_symlink() and
+         d.label(opinion.read_text(encoding='utf-8')), 'write the exact proposed opinion first')
+    return dict(opinion_sha256=d.sha(opinion.read_bytes()),
+                resolution_sha256=d.sha((c/'resolution.json').read_bytes()))
+
+
 def pin(c,s,scope):
     need(s.get('joined') and not s.get('pinned'),'join first or already pinned')
     f=c/'host/evidence.json'
@@ -237,6 +247,12 @@ def pin(c,s,scope):
         d.token(k)
         need(item['issue'] in read(c/'control/union.json') and item['fact'] in d.FLAGS,'wrong scope')
         need(d.matching_ref(k,host['records'],item['fact'],item['issue']),'unverified evidence')
+    if scope['protected']:
+        attestation=host.get('delivery',{})
+        need(isinstance(attestation,dict) and attestation.get('checked') is True and
+             all(attestation.get(k)==v for k,v in delivery(c).items()),
+             'review the actual opinion and resolution before attesting to their hashes')
+        s['delivery']=delivery(c)
     if scope['route']=='claim':
         need(isinstance(host.get('claim'),dict),'independent claim record')
     if scope['route']=='edit':
@@ -344,7 +360,7 @@ def main():
     parser=argparse.ArgumentParser()
     sub=parser.add_subparsers(dest='op',required=True)
     sub.add_parser('demo')
-    for op in ['init','freeze','status','spec','dispatch','seal','join','pin','check','word','inspect']:
+    for op in ['init','freeze','status','spec','dispatch','seal','join','pin','check','word','inspect','digest']:
         a=sub.add_parser(op)
         a.add_argument('case',type=d.token)
         if op=='init':
@@ -387,6 +403,9 @@ def main():
             return transport.dispatch(c/'control','primary','gemini',packet(c,s,'primary',True))
         if a.op=='word':
             return word(c,scope,False)
+        if a.op=='digest':
+            need('joined' in s,'join first')
+            return delivery(c)
         if a.op=='check':
             return decide(c,s,scope)
         if a.op=='seal':

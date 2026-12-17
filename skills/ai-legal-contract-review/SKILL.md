@@ -1,12 +1,16 @@
 ---
 name: ai-legal-contract-review
 description: |
-  AI业务模式、产品上线、跨境合规及合同审查（v4.2）。按法域区分企业客户、消费者和渠道服务，独立复核词级最小修改。针对具体决定独立核对证据、逐项区分上下游义务、检查必要事项有无遗漏。适用于商业合同、模型及接口采购、企业服务、转售、DPA、用户条款和隐私政策。支持单项解释、限定修改、完整审查、数值方向检验、谈判及 Word 修订。
+  AI业务模式、产品上线、跨境合规及合同审查（v4.3）。按法域区分企业客户、消费者和渠道服务，独立复核词级最小修改。针对具体决定独立核对证据、逐项区分上下游义务、检查必要事项有无遗漏。适用于商业合同、模型及接口采购、企业服务、转售、DPA、用户条款和隐私政策。支持单项解释、限定修改、完整审查、数值方向检验、谈判及 Word 修订。
 ---
 
 # AI Legal Contract Review
 
 Dual-perspective (compliance + litigation) contract analysis combining CUAD risk taxonomy, market benchmarks, and multi-jurisdiction dispute assessment.
+
+## Supervised Orca execution
+
+In a two-reader assignment use [START](orca/START.md), [role instructions](orca/AGENTS.md) and [evidence requirements](orca/docs/Protocol.md). The Gemini reader and the host each read the frozen record independently. The host seals its own review before seeing the first assessment. Carry material issues across drafts, including rights triggered by unchanged words. Check existing coverage and actual assent separately. Apply the smallest sufficient edit, preserving settled terms. Do not authorize a protected change from a warning alone. Follow [the claim method](orca/docs/Method.md) for distinct remedies, alternative grounds, affirmative and negative findings, and unresolved elements. Run the local checks before reporting a verified result. A missing receipt, unavailable proof or unverified fact must be disclosed.
 
 ## Company & Product Context
 

@@ -2,13 +2,17 @@
 
 
 
+## Orca 双人审查 2.1
+
+参阅 [启动说明](skills/ai-legal-contract-review/orca/START.md)、[鉴定式与请求权](skills/ai-legal-contract-review/orca/docs/Method.md) 及 [复核记录](skills/ai-legal-contract-review/orca/docs/Protocol.md)。从仓库运行时，在 skills/ai-legal-contract-review/orca 目录执行 python3 tools/checks.py setup。由已获准的 Gemini 会话初审，另一模型的主会话独立复核后合并。只作定位时不调度。Lean 检查已提交的要件、证据条件、争点及修改授权。检查结果不构成签署许可。请只使用虚构材料测试公开项目。
+
 ## 目录结构
 
 ```
 legal_package/
 ├── README.md                              ← 本文件
 ├── agent/
-│   └── system-prompt.md                   ← Agent system prompt (v3.4，已脱敏)
+│   └── system-prompt.md                   ← Agent system prompt (v3.5，已脱敏)
 └── skills/
     ├── ai-legal-contract-review/          ← 主分析 skill（合同审查 + CUAD + 多法系）
     │   ├── SKILL.md

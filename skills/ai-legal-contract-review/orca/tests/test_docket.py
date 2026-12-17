@@ -109,6 +109,34 @@ class Docket(unittest.TestCase):
         self.report("reviewer", reader="replacement")
         self.cli("join", code=2)
 
+    def test_protected_opinion_and_record_are_bound(self):
+        self.start()
+        scope=self.c/"scope.json"
+        write(scope,dict(read(scope),protected={"term":"Keep settlement unchanged"}))
+        self.cli("freeze")
+        for role,mode in (("reviewer","host"),("primary","manual")):
+            self.report(role)
+            self.cli("seal",role,"--mode",mode)
+        self.cli("join")
+        f=self.c/"host/evidence.json"
+        t=self.c/"out/opinion.md"
+        h=dict(read(f),owner="independent-reader")
+        write(f,h)
+        self.cli("pin",code=2)
+        t.write_text("Flag both interpretations")
+        h["delivery"]=dict(self.cli("digest"),checked=True)
+        write(f,h)
+        t.write_text("Pick a new term")
+        self.cli("pin",code=2)
+        t.write_text("Flag both interpretations")
+        self.cli("pin")
+        t.write_text("Different conclusion")
+        self.cli("status",code=2)
+        t.write_text("Flag both interpretations")
+        q=self.c/"resolution.json"
+        write(q,dict(read(q),handling={"term":"change"}))
+        self.cli("check",code=2)
+
     def test_quick_only_extracts(self):
         self.start("quick")
         self.assertFalse(self.cli("freeze")["legal_approval"])
